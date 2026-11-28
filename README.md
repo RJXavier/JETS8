@@ -4,10 +4,26 @@ A fully offline Android gym tracker in the spirit of FitNotes. There's no accoun
 
 Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are drawn by hand on a Compose `Canvas`, so the app uses no chart library and has a small dependency footprint.
 
+## Screenshots
+
+| Splash | Training log | Track a set |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/splash.png" width="240" alt="Animated splash screen"> | <img src="docs/screenshots/log.png" width="240" alt="Training log with a named workout"> | <img src="docs/screenshots/track.png" width="240" alt="Logging a set with the rest timer running"> |
+
+| Progress graph | Period vs period | Calendar |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/graph.png" width="240" alt="Exercise progress graph"> | <img src="docs/screenshots/compare.png" width="240" alt="Comparing this period with the previous one"> | <img src="docs/screenshots/calendar.png" width="240" alt="Calendar with this month's workouts"> |
+
+| Copy a workout | Body weight | Settings |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/copy.png" width="240" alt="Copying a past workout from the calendar"> | <img src="docs/screenshots/body.png" width="240" alt="Body weight trend"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings and CSV backup"> |
+
 ## Features
 
 **Tracking**
-- Daily training log with date navigation, a calendar jump, and a one-tap **Repeat last workout**
+- Daily training log with date navigation and a calendar jump. Logging stops at today, so workouts can't be entered for future dates.
+- **Named workouts**: give each day's session a name such as "Chest & Tri Day" or "Push", typed in or picked from quick picks
+- **Copy any past workout**: pick a day from your recent workouts or a calendar, preview it, and copy all its sets (and its name) into the day you're on
 - Exercise library of about 55 seeded exercises in 8 categories, plus custom exercises and categories
 - Four tracking types: weight × reps, reps only, distance + time, and time only
 - Big −/+ steppers with a configurable weight increment. Inputs prefill from your last set.
@@ -34,7 +50,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts Y2Fit exports **and FitNotes CSV exports**
+- CSV import that accepts Y2Fit exports **and FitNotes CSV exports**. Workout names are included in Y2Fit exports.
 - Wipe-all-logs option, behind a confirmation
 
 ## Design
@@ -47,6 +63,8 @@ Full Y2K / Frutiger-Aero look:
 - Chrome-gradient **Orbitron** headings and logo, with **Rajdhani** for body text. Both fonts are bundled in `res/font`, so they work offline.
 - Charts sit on a dark "night" well, with a rainbow main line, glowing markers and a dashed pink comparison line
 - The rest timer is a dark LCD-style capsule with glowing digits and a holographic progress bar
+- An animated launch splash: a glossy aqua orb springs in, glass bubbles rise, and a chrome shine sweeps across "Y2Fit". The Android 12+ system splash is blanked so the app opens straight into it.
+- Three chrome bubbles with iridescent rims drift slowly behind every screen. They're animated in the draw phase only, so they don't cause recomposition.
 
 Fonts: Orbitron and Rajdhani are licensed under the SIL Open Font License 1.1.
 
@@ -65,13 +83,13 @@ Requires Android 8.0 (API 26) or newer.
 ```
 app/src/main/java/com/rjxavier/y2fit/
 ├── Y2FitApp.kt, MainActivity.kt
-├── data/      Room entities, DAO, database, repository, seed library, CSV import/export, prefs
+├── data/      Room entities (incl. named workout days), DAO, database + migrations, repository, seed library, CSV, prefs
 ├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)
 ├── timer/     RestTimer (app-wide coroutine timer)
 └── ui/
     ├── AppRoot.kt       navigation, bottom bar, rest-timer bar
-    ├── theme/           palette, type scale, cut-corner shapes
-    ├── components/      Panel, buttons, chips, fields, steppers, dialogs, HUD modifiers
+    ├── theme/           palette, gloss/chrome brushes, fonts, shapes
+    ├── components/      Panel, buttons, chips, fields, steppers, dialogs; Effects (splash, chrome bubbles)
     ├── charts/          LineChart (multi-series, tap-to-inspect), BarChart
-    └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings
+    └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings, MonthGrid, workout dialogs
 ```

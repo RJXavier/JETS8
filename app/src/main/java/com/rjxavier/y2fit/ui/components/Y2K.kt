@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.ImeAction
@@ -159,12 +160,17 @@ private fun BarSurface(content: @Composable () -> Unit) {
 fun AppTitleBar(section: String, code: String) {
     BarSurface {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Orb(Y2K.Aqua, 18.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("Y2Fit", style = T.logo)
+            Text(
+                "Y2Fit",
+                style = T.logo.copy(
+                    fontSize = 30.sp,
+                    letterSpacing = 2.sp,
+                    shadow = Shadow(Y2K.Cyan.copy(alpha = 0.55f), Offset(0f, 2f), 10f),
+                ),
+            )
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(section.uppercase(), style = T.label.copy(color = Y2K.Ink))

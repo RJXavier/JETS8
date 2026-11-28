@@ -79,30 +79,22 @@ private fun DrawScope.drawGlassBubble(center: Offset, radius: Float) {
     drawCircle(Color.White.copy(alpha = 0.85f), radius * 0.22f, Offset(center.x - radius * 0.4f, center.y - radius * 0.4f))
 }
 
-/** The big glossy aqua orb on the splash screen. */
-private fun DrawScope.drawAquaOrb() {
+/** The big polished-chrome bubble on the splash screen, with a soft halo and a sparkle. */
+private fun DrawScope.drawSplashChrome() {
     val r = size.minDimension / 2
     val c = Offset(size.width / 2, size.height / 2)
-    drawCircle(Brush.radialGradient(listOf(Y2K.Cyan.copy(alpha = 0.45f), Color.Transparent), c, r * 1.45f), r * 1.45f, c)
     drawCircle(
-        Brush.radialGradient(
-            0f to Color.White,
-            0.25f to Color(0xFFA6F0FF),
-            0.55f to Y2K.Aqua,
-            0.85f to Y2K.Blue,
-            1f to Color(0xFF012A7A),
-            center = Offset(c.x - r * 0.3f, c.y - r * 0.35f),
-            radius = r * 1.3f,
-        ),
-        r, c,
+        Brush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), Y2K.Cyan.copy(alpha = 0.18f), Color.Transparent), c, r * 1.5f),
+        r * 1.5f, c,
     )
-    drawCircle(Brush.sweepGradient(Y2K.Holo + Y2K.Holo.first(), c), r - 2f, c, alpha = 0.75f, style = Stroke(r * 0.05f))
-    drawOval(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0f)), startY = c.y - r * 0.9f, endY = c.y - r * 0.1f),
-        topLeft = Offset(c.x - r * 0.6f, c.y - r * 0.88f),
-        size = Size(r * 1.05f, r * 0.62f),
-    )
-    drawCircle(Color.White.copy(alpha = 0.7f), r * 0.07f, Offset(c.x + r * 0.45f, c.y + r * 0.5f))
+    drawChromeBubble(c, r)
+    // crisp white rim + a little star glint on the lower right
+    drawCircle(Color.White.copy(alpha = 0.6f), r - 1f, c, style = Stroke(2f))
+    val g = Offset(c.x + r * 0.48f, c.y + r * 0.46f)
+    val l = r * 0.16f
+    drawLine(Color.White, Offset(g.x - l, g.y), Offset(g.x + l, g.y), 2.5f)
+    drawLine(Color.White, Offset(g.x, g.y - l), Offset(g.x, g.y + l), 2.5f)
+    drawCircle(Color.White, r * 0.04f, g)
 }
 
 // ───────────────────────── background bubbles
@@ -193,7 +185,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                         scaleY = orbScale.value
                         translationY = bob.value.dp.toPx()
                     },
-            ) { drawAquaOrb() }
+            ) { drawSplashChrome() }
             Spacer(Modifier.height(30.dp))
             val sweep = shine.value * 500f
             Text(
@@ -209,8 +201,6 @@ fun SplashScreen(onFinished: () -> Unit) {
                 ),
                 modifier = Modifier.alpha(textAlpha.value),
             )
-            Spacer(Modifier.height(6.dp))
-            Text("✦ OFFLINE GYM TRACKER ✦", style = T.label.copy(color = Y2K.Muted), modifier = Modifier.alpha(textAlpha.value))
         }
     }
 }

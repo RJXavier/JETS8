@@ -1,4 +1,6 @@
 <resources>
     <color name="base">#FFEAF2FF</color>
+    <!-- Matches the top of the holographic background so the system splash blends in. -->
+    <color name="splash">#FFEAF6FF</color>
     <color name="ic_launcher_background">#FFDDEBFF</color>
 </resources>
