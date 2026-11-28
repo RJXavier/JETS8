@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,7 @@ import com.rjxavier.repcore.ui.charts.BarChart
 import com.rjxavier.repcore.ui.charts.ChartSeries
 import com.rjxavier.repcore.ui.charts.LineChart
 import com.rjxavier.repcore.ui.components.*
+import com.rjxavier.repcore.ui.theme.ControlShape
 import com.rjxavier.repcore.ui.theme.T
 import com.rjxavier.repcore.ui.theme.Y2K
 import com.rjxavier.repcore.ui.theme.catColor
@@ -64,10 +66,10 @@ fun ProgressScreen() {
                 Panel(title = "EXERCISE ANALYSIS", code = "CMP") {
                     ChipRow(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
                     Spacer(Modifier.height(12.dp))
-                    SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "SELECT…", Y2K.Yellow) { picking = 1 }
+                    SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "SELECT…", Y2K.Blue) { picking = 1 }
                     if (mode == 1) {
                         Spacer(Modifier.height(8.dp))
-                        SelectorBox("EXERCISE B", b?.name ?: "SELECT…", Y2K.Red) { picking = 2 }
+                        SelectorBox("EXERCISE B", b?.name ?: "SELECT…", Y2K.Pink) { picking = 2 }
                     }
                 }
             }
@@ -121,8 +123,8 @@ private fun OverviewPanel(all: List<WorkoutSet>, u: Units) {
     Panel(title = "OVERVIEW", code = "Σ // VS PRIOR 30D") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile("SESSIONS", "${days.size}", Modifier.weight(1f), sub = "ALL TIME")
-            StatTile("LAST 30D", "$s30", Modifier.weight(1f), sub = d1, subColor = c1, valueColor = Y2K.Yellow)
-            StatTile("WK STREAK", "$streak", Modifier.weight(1f), sub = "WEEKS", valueColor = if (streak > 0) Y2K.Yellow else Y2K.White)
+            StatTile("LAST 30D", "$s30", Modifier.weight(1f), sub = d1, subColor = c1, valueColor = Y2K.Blue)
+            StatTile("WK STREAK", "$streak", Modifier.weight(1f), sub = "WEEKS", valueColor = if (streak > 0) Y2K.Blue else Y2K.Ink)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,10 +175,10 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             val name = categories.firstOrNull { it.id == e.key }?.name ?: "OTHER"
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name.uppercase(), style = T.label, modifier = Modifier.width(92.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.weight(1f).height(10.dp).background(Y2K.Black)) {
-                    Box(Modifier.fillMaxWidth(e.value / total.toFloat()).fillMaxHeight().background(catColor(e.key)))
+                Box(Modifier.weight(1f).height(10.dp).clip(ControlShape).background(Y2K.Track)) {
+                    Box(Modifier.fillMaxWidth(e.value / total.toFloat()).fillMaxHeight().clip(ControlShape).background(catColor(e.key)))
                 }
-                Text("${e.value}", style = T.label.copy(color = Y2K.White), modifier = Modifier.width(40.dp), textAlign = TextAlign.End)
+                Text("${e.value}", style = T.label.copy(color = Y2K.Ink), modifier = Modifier.width(40.dp), textAlign = TextAlign.End)
             }
         }
     }
@@ -189,8 +191,8 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
     val u = LocalUnits.current
     val common = remember(a.type, b.type) { metricsFor(a.type).filter { it in metricsFor(b.type) } }
     if (common.isEmpty()) {
-        Panel(title = "INCOMPATIBLE SIGNALS", accent = Y2K.Red) {
-            Text("${a.name} and ${b.name} track different kinds of data (${a.type.label} vs ${b.type.label}), so they can't share a chart.", style = T.body.copy(color = Y2K.Dim))
+        Panel(title = "INCOMPATIBLE SIGNALS", accent = Y2K.Pink) {
+            Text("${a.name} and ${b.name} track different kinds of data (${a.type.label} vs ${b.type.label}), so they can't share a chart.", style = T.body.copy(color = Y2K.Muted))
         }
         return
     }
@@ -205,12 +207,12 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
     Panel(title = "A vs B // ${metric.label}", code = range.label) {
         ChipRow(common.map { it.label }, common.indexOf(metric)) { metric = common[it] }
         Spacer(Modifier.height(8.dp))
-        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Red) { range = Range.entries[it] }
+        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Pink) { range = Range.entries[it] }
         Spacer(Modifier.height(14.dp))
         LineChart(
             series = listOf(
-                ChartSeries(pa.map { it.first.toDouble() to it.second }, Y2K.Yellow, a.name),
-                ChartSeries(pb.map { it.first.toDouble() to it.second }, Y2K.Red, b.name),
+                ChartSeries(pa.map { it.first.toDouble() to it.second }, Y2K.Blue, a.name),
+                ChartSeries(pb.map { it.first.toDouble() to it.second }, Y2K.Pink, b.name),
             ),
             xLabel = { shortDay(it.toLong()) },
             yLabel = { metric.axis(it, u) },
@@ -218,21 +220,21 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
             fillFirst = false,
         )
         Spacer(Modifier.height(12.dp))
-        CompareRow("", listOf("A" to Y2K.Yellow, "B" to Y2K.Red), header = true)
-        CompareRow("SESSIONS", listOf("${pa.size}" to Y2K.White, "${pb.size}" to Y2K.White))
-        CompareRow("SETS", listOf("${fa.size}" to Y2K.White, "${fb.size}" to Y2K.White))
+        CompareRow("", listOf("A" to Y2K.Blue, "B" to Y2K.Pink), header = true)
+        CompareRow("SESSIONS", listOf("${pa.size}" to Y2K.Ink, "${pb.size}" to Y2K.Ink))
+        CompareRow("SETS", listOf("${fa.size}" to Y2K.Ink, "${fb.size}" to Y2K.Ink))
         CompareRow(
             "BEST",
             listOf(
-                (bestOf(pa, metric)?.let { metric.display(it, u) } ?: "—") to Y2K.Yellow,
-                (bestOf(pb, metric)?.let { metric.display(it, u) } ?: "—") to Y2K.Red,
+                (bestOf(pa, metric)?.let { metric.display(it, u) } ?: "—") to Y2K.Blue,
+                (bestOf(pb, metric)?.let { metric.display(it, u) } ?: "—") to Y2K.Pink,
             ),
         )
         CompareRow(
             "LATEST",
             listOf(
-                (pa.lastOrNull()?.let { metric.display(it.second, u) } ?: "—") to Y2K.White,
-                (pb.lastOrNull()?.let { metric.display(it.second, u) } ?: "—") to Y2K.White,
+                (pa.lastOrNull()?.let { metric.display(it.second, u) } ?: "—") to Y2K.Ink,
+                (pb.lastOrNull()?.let { metric.display(it.second, u) } ?: "—") to Y2K.Ink,
             ),
         )
         CompareRow(
@@ -265,14 +267,14 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
     val sp = summarize(prev)
 
     Panel(title = "PERIOD vs PERIOD", code = "${weeks}W") {
-        ChipRow(options.map { "${it}W" }, options.indexOf(weeks), color = Y2K.Red) { weeks = options[it] }
+        ChipRow(options.map { "${it}W" }, options.indexOf(weeks), color = Y2K.Pink) { weeks = options[it] }
         Spacer(Modifier.height(8.dp))
         ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
         Spacer(Modifier.height(14.dp))
         LineChart(
             series = listOf(
-                ChartSeries(pc, Y2K.Yellow, "THIS ${weeks}W"),
-                ChartSeries(pp, Y2K.Red, "PREV ${weeks}W"),
+                ChartSeries(pc, Y2K.Blue, "THIS ${weeks}W"),
+                ChartSeries(pp, Y2K.Pink, "PREV ${weeks}W"),
             ),
             xLabel = { "D${it.toInt() + 1}" },
             yLabel = { metric.axis(it, u) },
@@ -286,7 +288,7 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
         )
         Spacer(Modifier.height(10.dp))
 
-        CompareRow("", listOf("THIS" to Y2K.Yellow, "PREV" to Y2K.Red, "Δ" to Y2K.Dim), header = true)
+        CompareRow("", listOf("THIS" to Y2K.Blue, "PREV" to Y2K.Pink, "Δ" to Y2K.Muted), header = true)
         PeriodRow("SESSIONS", sc.sessions.toDouble(), sp.sessions.toDouble(), { it.clean(0) })
         PeriodRow("SETS", sc.sets.toDouble(), sp.sets.toDouble(), { it.clean(0) })
         when (ex.type) {
@@ -315,5 +317,5 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
 
 @Composable
 private fun PeriodRow(label: String, c: Double, p: Double, fmt: (Double) -> String) {
-    CompareRow(label, listOf(fmt(c) to Y2K.Yellow, fmt(p) to Y2K.Red, deltaText(c, p)))
+    CompareRow(label, listOf(fmt(c) to Y2K.Blue, fmt(p) to Y2K.Pink, deltaText(c, p)))
 }

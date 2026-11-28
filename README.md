@@ -39,7 +39,16 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 ## Design
 
-Y2K-futurism HUD: an off-black background, bone-white text, muted mustard yellow and brick red, monospace type, chamfered (cut-corner) panels, corner brackets, a faint blueprint grid and CRT scanlines.
+Full Y2K / Frutiger-Aero look:
+- A pastel holographic backdrop with pink, cyan and lavender blooms
+- Frosted-glass cards with white rims and soft blue shadows
+- Glossy candy "bubble" buttons with a specular highlight: aqua for main actions, hot pink for destructive ones, brushed silver for secondary ones
+- Round brushed-metal −/+ and arrow buttons, and pill-shaped chips and tabs
+- Chrome-gradient **Orbitron** headings and logo, with **Rajdhani** for body text. Both fonts are bundled in `res/font`, so they work offline.
+- Charts sit on a dark "night" well, with a rainbow main line, glowing markers and a dashed pink comparison line
+- The rest timer is a dark LCD-style capsule with glowing digits and a holographic progress bar
+
+Fonts: Orbitron and Rajdhani are licensed under the SIL Open Font License 1.1.
 
 ## Run it
 

@@ -140,7 +140,7 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
             Panel(
                 title = if (editing != null) "EDIT SET" else "INPUT",
                 code = ex.type.label,
-                accent = if (editing != null) Y2K.Red else Y2K.Yellow,
+                accent = if (editing != null) Y2K.Pink else Y2K.Blue,
             ) {
                 when (ex.type) {
                     ExerciseType.WEIGHT_REPS -> {
@@ -206,7 +206,7 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
                         val sum = summarize(todays)
                         Text(
                             "VOL ${compact(u.w(sum.volume))} ${u.wUnit}  //  REPS ${sum.reps}  //  E1RM ${u.w(sum.best1rm).clean(1)}",
-                            style = T.tiny.copy(color = Y2K.Dim),
+                            style = T.tiny.copy(color = Y2K.Muted),
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -216,7 +216,7 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
         }
         if (prevSets.isNotEmpty()) {
             item {
-                Panel(title = "PREVIOUS // ${dayLabel(prevSets.first().epochDay)}", code = "REF", accent = Y2K.Dim) {
+                Panel(title = "PREVIOUS // ${dayLabel(prevSets.first().epochDay)}", code = "REF", accent = Y2K.Muted) {
                     prevSets.forEachIndexed { i, s -> SetRow(i + 1, s, ex.type, u, isPr = s.id in prIds, onClick = { fill(s) }) }
                     Spacer(Modifier.height(4.dp))
                     Text("TAP TO LOAD VALUES INTO INPUT", style = T.tiny)
@@ -242,7 +242,7 @@ private fun TimeInputs(mins: String, secs: String, onMins: (String) -> Unit, onS
     Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Y2KField(mins, { onMins(it.filter(Char::isDigit).take(4)) }, Modifier.weight(1f), "MM", KeyboardType.Number, center = true, big = true)
-        Text("  :  ", style = T.num.copy(color = Y2K.Yellow))
+        Text("  :  ", style = T.num.copy(color = Y2K.Blue))
         Y2KField(
             secs, { v -> onSecs(v.filter(Char::isDigit).take(2).let { if ((it.toIntOrNull() ?: 0) > 59) "59" else it }) },
             Modifier.weight(1f), "SS", KeyboardType.Number, center = true, big = true,
@@ -273,7 +273,7 @@ private fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
                     ExerciseType.DISTANCE_TIME -> "TOTAL ${u.d(sum.distance).clean(2)} ${u.dUnit} // ${fmtDuration(sum.duration)}"
                     ExerciseType.TIME -> "TOTAL ${fmtDuration(sum.duration)}"
                 }
-                Text(line, style = T.tiny.copy(color = Y2K.Dim))
+                Text(line, style = T.tiny.copy(color = Y2K.Muted))
             }
         }
     }
@@ -333,7 +333,7 @@ private fun RecordsTab(ex: Exercise, allSets: List<WorkoutSet>) {
                 Panel(title = "REP MAXES", code = "1–12RM") {
                     repMaxes(allSets).forEach { (n, s) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${n}RM", style = T.label.copy(color = Y2K.Yellow), modifier = Modifier.width(56.dp))
+                            Text("${n}RM", style = T.label.copy(color = Y2K.Blue), modifier = Modifier.width(56.dp))
                             Text(s?.let { "${u.w(it.weightKg).clean()} ${u.wUnit}" } ?: "—", style = T.bodyBold, modifier = Modifier.weight(1f))
                             Text(s?.let { "× ${it.reps} // ${shortDay(it.epochDay)}" } ?: "", style = T.tiny)
                         }
@@ -343,7 +343,7 @@ private fun RecordsTab(ex: Exercise, allSets: List<WorkoutSet>) {
             }
         }
         item {
-            Panel(title = "LIFETIME TOTALS", code = "Σ", accent = Y2K.Red) {
+            Panel(title = "LIFETIME TOTALS", code = "Σ", accent = Y2K.Pink) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile("SESSIONS", sum.sessions.toString(), Modifier.weight(1f))
                     StatTile("SETS", sum.sets.toString(), Modifier.weight(1f))
@@ -377,7 +377,7 @@ private fun RecordLine(label: String, value: String, detail: String) {
             Text(label, style = T.label)
             Text(detail, style = T.tiny)
         }
-        Text(value, style = T.num.copy(fontSize = 18.sp, color = Y2K.Yellow))
+        Text(value, style = T.num.copy(fontSize = 18.sp, color = Y2K.Blue))
     }
     HLine()
 }

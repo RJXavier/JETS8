@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +29,7 @@ import com.rjxavier.repcore.domain.*
 import com.rjxavier.repcore.ui.charts.ChartSeries
 import com.rjxavier.repcore.ui.charts.LineChart
 import com.rjxavier.repcore.ui.components.*
-import com.rjxavier.repcore.ui.theme.SmallCut
+import com.rjxavier.repcore.ui.theme.ControlShape
 import com.rjxavier.repcore.ui.theme.T
 import com.rjxavier.repcore.ui.theme.Y2K
 import kotlin.math.abs
@@ -52,12 +53,12 @@ fun String.decimalInput(): String {
 
 /** "▲ 12.5%" in yellow, "▼ 3%" in red. */
 fun deltaText(cur: Double, prev: Double, lowerIsBetter: Boolean = false): Pair<String, Color> {
-    if (prev <= 0.0) return if (cur > 0) "NEW" to Y2K.Yellow else "—" to Y2K.Faint
+    if (prev <= 0.0) return if (cur > 0) "NEW" to Y2K.Blue else "—" to Y2K.Faint
     val p = (cur - prev) / prev * 100
-    if (abs(p) < 0.05) return "± 0%" to Y2K.Dim
+    if (abs(p) < 0.05) return "± 0%" to Y2K.Muted
     val good = if (lowerIsBetter) p < 0 else p > 0
     val arrow = if (p > 0) "▲" else "▼"
-    return "$arrow ${abs(p).clean(1)}%" to (if (good) Y2K.Yellow else Y2K.Red)
+    return "$arrow ${abs(p).clean(1)}%" to (if (good) Y2K.Mint else Y2K.Pink)
 }
 
 enum class Range(val label: String, val days: Int?) {
@@ -79,7 +80,7 @@ fun SetRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(Y2K.Red.copy(alpha = 0.14f)) else Modifier)
+            .then(if (selected) Modifier.background(Y2K.Pink.copy(alpha = 0.14f)) else Modifier)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 7.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -94,7 +95,7 @@ fun SetRow(
         }
         if (isPr) {
             Spacer(Modifier.width(8.dp))
-            Text("★PR", style = T.label.copy(color = Y2K.Yellow, fontWeight = FontWeight.Bold))
+            Text("★ PR", style = T.holo)
         }
     }
 }
@@ -104,7 +105,9 @@ fun SelectorBox(label: String, value: String, color: Color, onClick: () -> Unit)
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, color.copy(alpha = 0.6f), SmallCut)
+            .clip(ControlShape)
+            .background(Y2K.TileBrush)
+            .border(1.dp, color.copy(alpha = 0.6f), ControlShape)
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {
@@ -173,10 +176,10 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
     Panel(title = "PROGRESS // ${metric.label}", code = range.label) {
         ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
         Spacer(Modifier.height(8.dp))
-        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Red) { range = Range.entries[it] }
+        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Pink) { range = Range.entries[it] }
         Spacer(Modifier.height(14.dp))
         LineChart(
-            series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Y2K.Yellow, ex.name)),
+            series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Y2K.Blue, ex.name)),
             xLabel = { shortDay(it.toLong()) },
             yLabel = { metric.axis(it, u) },
             readout = { _, p -> "${shortDay(p.first.toLong())} // ${metric.display(p.second, u)}" },
@@ -189,7 +192,7 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("START", metric.display(first, u), Modifier.weight(1f))
                 StatTile("LATEST", metric.display(last, u), Modifier.weight(1f))
-                StatTile("BEST", metric.display(best, u), Modifier.weight(1f), valueColor = Y2K.Yellow)
+                StatTile("BEST", metric.display(best, u), Modifier.weight(1f), valueColor = Y2K.Blue)
             }
             Spacer(Modifier.height(8.dp))
             val (dt, dc) = deltaText(last, first, metric.lowerIsBetter)

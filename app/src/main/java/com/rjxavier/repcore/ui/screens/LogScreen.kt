@@ -51,15 +51,15 @@ fun LogScreen(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SquareBtn("◀") { onDayChange(day - 1) }
+            SquareBtn("‹") { onDayChange(day - 1) }
             Column(
                 Modifier.weight(1f).combinedClickable(onClick = onOpenCalendar, onLongClick = { onDayChange(today()) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(relativeDay(day), style = T.label.copy(color = if (day == today()) Y2K.Yellow else Y2K.Red))
+                Text(relativeDay(day), style = T.label.copy(color = if (day == today()) Y2K.Blue else Y2K.Pink))
                 Text(dayLabel(day), style = T.title, textAlign = TextAlign.Center)
             }
-            SquareBtn("▶") { onDayChange(day + 1) }
+            SquareBtn("›") { onDayChange(day + 1) }
         }
         if (day != today()) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
@@ -77,13 +77,13 @@ fun LogScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile("EXERCISES", grouped.size.toString(), Modifier.weight(1f))
                     StatTile("SETS", sets.size.toString(), Modifier.weight(1f))
-                    StatTile("VOLUME", "${compact(u.w(volume))} ${u.wUnit}", Modifier.weight(1f), valueColor = Y2K.Yellow)
+                    StatTile("VOLUME", "${compact(u.w(volume))} ${u.wUnit}", Modifier.weight(1f), valueColor = Y2K.Blue)
                 }
             }
             if (sets.isEmpty()) {
                 item {
                     Panel(title = "EMPTY LOG // NO DATA", code = "00") {
-                        Text("Nothing logged for this day yet.", style = T.body.copy(color = Y2K.Dim))
+                        Text("Nothing logged for this day yet.", style = T.body.copy(color = Y2K.Muted))
                         Spacer(Modifier.height(14.dp))
                         Y2KButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
@@ -104,7 +104,7 @@ fun LogScreen(
             items(grouped, key = { it.key }) { entry ->
                 val ex = exMap[entry.key]
                 val cat = ex?.let { catMap[it.categoryId] }
-                val accent = cat?.let { catColor(it.id) } ?: Y2K.Yellow
+                val accent = cat?.let { catColor(it.id) } ?: Y2K.Blue
                 Box(
                     Modifier.combinedClickable(
                         onClick = { onOpenExercise(entry.key) },
@@ -122,7 +122,7 @@ fun LogScreen(
                             val best = entry.value.maxOfOrNull { e1rm(it.weightKg, it.reps) } ?: 0.0
                             Text(
                                 "VOL ${compact(u.w(vol))} ${u.wUnit}  //  TOP E1RM ${u.w(best).clean(1)} ${u.wUnit}",
-                                style = T.tiny.copy(color = Y2K.Dim),
+                                style = T.tiny.copy(color = Y2K.Muted),
                             )
                         }
                     }
@@ -138,7 +138,7 @@ fun LogScreen(
             }
         }
         if (sets.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().background(Y2K.Black).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Y2KButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
             }
         }

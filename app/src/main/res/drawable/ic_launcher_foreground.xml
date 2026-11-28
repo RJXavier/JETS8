@@ -4,13 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- HUD corner brackets -->
-    <path android:fillColor="#C8A746" android:pathData="M30,30h10v2h-8v8h-2z" />
-    <path android:fillColor="#C8A746" android:pathData="M78,78h-10v-2h8v-8h2z" />
-    <!-- Barbell -->
-    <path android:fillColor="#E6E3DC" android:pathData="M36,52.5h36v3h-36z" />
-    <path android:fillColor="#C8A746" android:pathData="M38,42h5v24h-5z" />
-    <path android:fillColor="#C8A746" android:pathData="M65,42h5v24h-5z" />
-    <path android:fillColor="#A9483E" android:pathData="M33,46h4v16h-4z" />
-    <path android:fillColor="#A9483E" android:pathData="M71,46h4v16h-4z" />
+    <!-- Glossy aqua orb -->
+    <path android:fillColor="#0A63E0" android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z" />
+    <path android:fillColor="#33B6FF" android:pathData="M54,29a25,25 0,1 1,0 50a25,25 0,1 1,0 -50z" />
+    <path android:fillColor="#9FEAFF" android:pathData="M54,31c-11,0 -20,6 -21,14c4,-3 12,-5 21,-5s17,2 21,5c-1,-8 -10,-14 -21,-14z" />
+    <!-- Chrome barbell -->
+    <path android:fillColor="#FFFFFF" android:pathData="M37,52.5h34v3h-34z" />
+    <path android:fillColor="#E6ECF5" android:pathData="M40,44h5v20h-5z" />
+    <path android:fillColor="#E6ECF5" android:pathData="M63,44h5v20h-5z" />
+    <path android:fillColor="#FF7AD9" android:pathData="M35.5,47.5h3.5v13h-3.5z" />
+    <path android:fillColor="#FF7AD9" android:pathData="M69,47.5h3.5v13h-3.5z" />
 </vector>

@@ -78,8 +78,8 @@ fun SettingsScreen() {
                 Spacer(Modifier.height(6.dp))
                 ChipRow(listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
             }
-            Panel(title = "DATA // BACKUP", code = "CSV", accent = Y2K.Red) {
-                Text("${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY ENTRIES", style = T.label.copy(color = Y2K.White))
+            Panel(title = "DATA // BACKUP", code = "CSV", accent = Y2K.Pink) {
+                Text("${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY ENTRIES", style = T.label.copy(color = Y2K.Ink))
                 Spacer(Modifier.height(12.dp))
                 Y2KButton("EXPORT WORKOUTS (.CSV)", { exportWorkouts.launch("repcore_workouts_${LocalDate.now()}.csv") }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -91,13 +91,13 @@ fun SettingsScreen() {
                 Spacer(Modifier.height(14.dp))
                 Y2KButton("WIPE ALL LOGS", { confirmWipe = true }, Modifier.fillMaxWidth(), BtnStyle.DANGER)
             }
-            Panel(title = "ABOUT", code = "v1.0", accent = Y2K.Dim) {
-                Text("REPCORE//2K", style = T.title.copy(color = Y2K.Yellow))
+            Panel(title = "ABOUT", code = "v1.0", accent = Y2K.Muted) {
+                Text("REPCORE//2K", style = T.title.copy(color = Y2K.Blue))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Fully offline gym tracker. No account, no sign-in, no ads, no network permission. " +
                         "Everything lives in a local database on this device — back it up with CSV export.",
-                    style = T.body.copy(color = Y2K.Dim),
+                    style = T.body.copy(color = Y2K.Muted),
                 )
             }
         }

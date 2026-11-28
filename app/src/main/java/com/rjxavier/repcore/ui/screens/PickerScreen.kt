@@ -69,7 +69,7 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
                         Text(ex.name.uppercase(), style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${cat?.name?.uppercase() ?: "—"} // ${ex.type.label}", style = T.tiny)
                     }
-                    Text("▶", style = T.label.copy(color = Y2K.Yellow))
+                    Text("▶", style = T.label.copy(color = Y2K.Blue))
                 }
                 HLine()
             }

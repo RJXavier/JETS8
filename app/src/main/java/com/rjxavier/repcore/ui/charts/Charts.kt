@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -22,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rjxavier.repcore.ui.theme.ControlShape
 import com.rjxavier.repcore.ui.theme.T
 import com.rjxavier.repcore.ui.theme.Y2K
 import kotlin.math.abs
@@ -47,9 +50,9 @@ fun LineChart(
     val all = series.flatMap { it.points }
     if (all.isEmpty()) {
         Box(
-            modifier.fillMaxWidth().height(height).border(1.dp, Y2K.Line),
+            modifier.fillMaxWidth().height(height).clip(ControlShape).background(Y2K.NightBrush),
             contentAlignment = Alignment.Center,
-        ) { Text("NO SIGNAL // LOG MORE DATA", style = T.label.copy(color = Y2K.Faint)) }
+        ) { Text("✦ NO SIGNAL — LOG MORE DATA ✦", style = T.label.copy(color = Y2K.Cyan)) }
         return
     }
 
@@ -74,7 +77,7 @@ fun LineChart(
             Spacer(Modifier.width(6.dp))
             Text(
                 sel?.let { readout(it.first, it.second) } ?: "TAP CHART TO INSPECT",
-                style = T.label.copy(color = if (sel != null) Y2K.White else Y2K.Faint),
+                style = T.label.copy(color = if (sel != null) Y2K.Ink else Y2K.Faint),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -90,7 +93,8 @@ fun LineChart(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .border(1.dp, Y2K.Line)
+                    .clip(ControlShape)
+                    .background(Y2K.NightBrush)
                     .pointerInput(series, minX, maxX, minY, maxY) {
                         detectTapGestures { tap ->
                             val inset = 8.dp.toPx()
@@ -119,11 +123,11 @@ fun LineChart(
                 val dash = PathEffect.dashPathEffect(floatArrayOf(4f, 6f))
                 for (i in 0..4) {
                     val y = inset + h * i / 4f
-                    drawLine(Y2K.Line, Offset(0f, y), Offset(size.width, y), 1f, pathEffect = dash)
+                    drawLine(Y2K.NightGrid, Offset(0f, y), Offset(size.width, y), 1f, pathEffect = dash)
                 }
                 for (i in 1..3) {
                     val x = inset + w * i / 4f
-                    drawLine(Y2K.Line.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), 1f, pathEffect = dash)
+                    drawLine(Y2K.NightGrid.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), 1f, pathEffect = dash)
                 }
 
                 series.forEachIndexed { si, s ->
@@ -134,7 +138,9 @@ fun LineChart(
                         val y = py(p.second)
                         if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
                     }
-                    if (fillFirst && si == 0 && s.points.size > 1) {
+                    val c = onNight(s.color)
+                    val primary = si == 0
+                    if (fillFirst && primary && s.points.size > 1) {
                         val area = Path().apply {
                             addPath(line)
                             lineTo(px(s.points.last().first), inset + h)
@@ -143,27 +149,36 @@ fun LineChart(
                         }
                         drawPath(
                             area,
-                            Brush.verticalGradient(listOf(s.color.copy(alpha = 0.28f), Color.Transparent), startY = inset, endY = inset + h),
+                            Brush.verticalGradient(listOf(Y2K.Cyan.copy(alpha = 0.45f), Color.Transparent), startY = inset, endY = inset + h),
                         )
                     }
-                    drawPath(line, s.color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Square, join = StrokeJoin.Miter))
-                    val r = 2.5.dp.toPx()
+                    if (primary) {
+                        drawPath(line, Y2K.HoloBrush, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    } else {
+                        drawPath(
+                            line, c,
+                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))),
+                        )
+                    }
+                    val r = 3.dp.toPx()
                     s.points.forEach { p ->
-                        val tl = Offset(px(p.first) - r, py(p.second) - r)
-                        drawRect(Y2K.Black, tl, Size(r * 2, r * 2))
-                        drawRect(s.color, tl, Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
+                        val ctr = Offset(px(p.first), py(p.second))
+                        drawCircle(c.copy(alpha = 0.25f), r * 2f, ctr)
+                        drawCircle(Color.White, r, ctr)
+                        drawCircle(if (primary) Y2K.Cyan else c, r, ctr, style = Stroke(1.5.dp.toPx()))
                     }
                 }
 
                 sel?.let { (s, p) ->
                     val x = px(p.first)
                     val y = py(p.second)
-                    val c = Y2K.White.copy(alpha = 0.5f)
+                    val c = Color.White.copy(alpha = 0.55f)
                     drawLine(c, Offset(x, 0f), Offset(x, size.height), 1f)
                     drawLine(c, Offset(0f, y), Offset(size.width, y), 1f)
-                    val r = 5.dp.toPx()
-                    drawRect(s.color, Offset(x - r, y - r), Size(r * 2, r * 2))
-                    drawRect(Y2K.White, Offset(x - r, y - r), Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
+                    val r = 6.dp.toPx()
+                    drawCircle(Y2K.Cyan.copy(alpha = 0.35f), r * 2f, Offset(x, y))
+                    drawCircle(onNight(s.color), r, Offset(x, y))
+                    drawCircle(Color.White, r, Offset(x, y), style = Stroke(2.dp.toPx()))
                 }
             }
         }
@@ -179,9 +194,12 @@ fun LineChart(
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 series.forEach { s ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(width = 14.dp, height = 3.dp).background(s.color))
+                        Box(
+                            Modifier.size(width = 16.dp, height = 4.dp).clip(ControlShape)
+                                .then(if (s == series.first()) Modifier.background(Y2K.HoloBrush) else Modifier.background(s.color)),
+                        )
                         Spacer(Modifier.width(6.dp))
-                        Text(s.label.uppercase(), style = T.tiny.copy(color = Y2K.Dim), maxLines = 1)
+                        Text(s.label.uppercase(), style = T.tiny.copy(color = Y2K.Muted), maxLines = 1)
                     }
                 }
             }
@@ -197,7 +215,7 @@ fun BarChart(
     valueLabel: (Double) -> String,
     modifier: Modifier = Modifier,
     height: Dp = 130.dp,
-    color: Color = Y2K.Yellow,
+    color: Color = Y2K.Blue,
 ) {
     if (values.isEmpty()) return
     var selected by remember(values) { mutableIntStateOf(values.lastIndex) }
@@ -205,7 +223,7 @@ fun BarChart(
     Column(modifier.fillMaxWidth()) {
         Text(
             "${labels.getOrElse(selected) { "" }} // ${valueLabel(values.getOrElse(selected) { 0.0 })}",
-            style = T.label.copy(color = Y2K.White),
+            style = T.label.copy(color = Y2K.Ink),
         )
         Spacer(Modifier.height(8.dp))
         Canvas(
@@ -221,14 +239,17 @@ fun BarChart(
         ) {
             val slot = size.width / values.size
             val bw = slot * 0.62f
-            drawLine(Y2K.Line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
+            drawLine(Y2K.LineHi, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
             values.forEachIndexed { i, v ->
                 val bh = (v / maxV * (size.height - 4f)).toFloat()
                 val left = i * slot + (slot - bw) / 2
                 val isSel = i == selected
                 if (bh > 0f) {
-                    drawRect(if (isSel) color else color.copy(alpha = 0.4f), Offset(left, size.height - bh), Size(bw, bh))
-                    drawRect(Y2K.White.copy(alpha = if (isSel) 0.9f else 0.25f), Offset(left, size.height - bh), Size(bw, 2f))
+                    val top = size.height - bh
+                    val brush = if (isSel) Brush.verticalGradient(listOf(Y2K.PinkGlow, Y2K.Pink), startY = top, endY = size.height)
+                    else Brush.verticalGradient(listOf(Y2K.Cyan, color), startY = top, endY = size.height)
+                    drawRoundRect(brush, Offset(left, top), Size(bw, bh), CornerRadius(bw / 2, bw / 2), alpha = if (isSel) 1f else 0.7f)
+                    drawRoundRect(Color.White.copy(alpha = 0.5f), Offset(left + bw * 0.2f, top + 2f), Size(bw * 0.25f, (bh - 4f).coerceAtLeast(0f)), CornerRadius(bw, bw))
                 }
             }
         }
@@ -238,4 +259,11 @@ fun BarChart(
             Text(labels.lastOrNull().orEmpty(), style = T.tiny)
         }
     }
+}
+
+/** Brighter variants of accents so they glow on the night chart well. */
+private fun onNight(c: Color): Color = when (c) {
+    Y2K.Pink -> Y2K.PinkGlow
+    Y2K.Blue -> Y2K.Cyan
+    else -> c
 }

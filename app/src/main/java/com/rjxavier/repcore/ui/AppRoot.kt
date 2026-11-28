@@ -8,7 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,10 +28,14 @@ import com.rjxavier.repcore.domain.fmtDuration
 import com.rjxavier.repcore.domain.today
 import com.rjxavier.repcore.timer.RestTimer
 import com.rjxavier.repcore.ui.components.HLine
-import com.rjxavier.repcore.ui.components.gridBackground
-import com.rjxavier.repcore.ui.components.scanlines
+import com.rjxavier.repcore.ui.components.Orb
+import com.rjxavier.repcore.ui.components.glossHighlight
+import com.rjxavier.repcore.ui.components.holoBackground
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import com.rjxavier.repcore.ui.theme.PillShape
 import com.rjxavier.repcore.ui.screens.*
-import com.rjxavier.repcore.ui.theme.SmallCut
+import com.rjxavier.repcore.ui.theme.ControlShape
 import com.rjxavier.repcore.ui.theme.T
 import com.rjxavier.repcore.ui.theme.Y2K
 import androidx.compose.foundation.border
@@ -58,9 +65,7 @@ fun AppRoot() {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Y2K.Black)
-                .gridBackground()
-                .scanlines(),
+                .holoBackground(),
         ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
@@ -125,26 +130,37 @@ private fun NavHostController.navigateTab(route: String) {
 
 @Composable
 private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Y2K.Panel)) {
-        HLine(Y2K.LineHi)
-        Row(Modifier.fillMaxWidth().height(58.dp)) {
+    Column(Modifier.fillMaxWidth().background(Y2K.BarBrush)) {
+        HLine(Color.White)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Tab.entries.forEach { t ->
                 val sel = route == t.route
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable { onSelect(t) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(PillShape)
+                        .then(
+                            if (sel) Modifier.background(Y2K.gloss(Y2K.Aqua)).border(1.dp, Color(0xFF0B4FB8), PillShape).glossHighlight(0.5f)
+                            else Modifier,
+                        )
+                        .clickable { onSelect(t) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.width(26.dp).height(2.dp).background(if (sel) Y2K.Yellow else Color.Transparent))
-                    Spacer(Modifier.height(6.dp))
-                    Text(t.code, style = T.tiny.copy(color = if (sel) Y2K.Yellow else Y2K.Faint))
-                    Text(t.label, style = T.label.copy(color = if (sel) Y2K.White else Y2K.Dim))
+                    Text(
+                        t.label,
+                        style = if (sel) T.button.copy(fontSize = 11.sp) else T.title.copy(fontSize = 11.sp, color = Y2K.Muted),
+                    )
                 }
             }
         }
     }
 }
 
+/** Dark "LCD" capsule with glowing digits and a holographic progress bar. */
 @Composable
 private fun RestTimerBar() {
     val remaining by RestTimer.remaining.collectAsState()
@@ -152,35 +168,57 @@ private fun RestTimerBar() {
     val ctx = LocalContext.current
     val r = remaining ?: return
     val urgent = r <= 5
-    Column(Modifier.fillMaxWidth().background(Y2K.Panel2)) {
-        Box(Modifier.fillMaxWidth().height(3.dp).background(Y2K.Black)) {
-            Box(
-                Modifier
-                    .fillMaxWidth((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .background(if (urgent) Y2K.Red else Y2K.Yellow),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .shadow(10.dp, PillShape, ambientColor = Y2K.Violet, spotColor = Y2K.Violet)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1A2A6C), Color(0xFF3A1C71), Y2K.Night)))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Orb(if (urgent) Y2K.PinkGlow else Y2K.Cyan, 14.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("REST", style = T.title.copy(color = Y2K.Cyan, fontSize = 11.sp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                fmtDuration(r),
+                style = T.num.copy(
+                    fontSize = 24.sp,
+                    color = if (urgent) Y2K.PinkGlow else Color(0xFFC6F7FF),
+                    shadow = Shadow(if (urgent) Y2K.PinkGlow else Y2K.Cyan, Offset.Zero, 12f),
+                ),
             )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("◢ REST", style = T.label.copy(color = Y2K.Yellow))
-            Spacer(Modifier.width(12.dp))
-            Text(fmtDuration(r), style = T.num.copy(color = if (urgent) Y2K.Red else Y2K.White))
             Spacer(Modifier.weight(1f))
             MiniBtn("−15") { RestTimer.add(ctx, -15) }
             Spacer(Modifier.width(6.dp))
             MiniBtn("+15") { RestTimer.add(ctx, 15) }
             Spacer(Modifier.width(6.dp))
-            MiniBtn("SKIP") { RestTimer.stop() }
+            MiniBtn("SKIP", pink = true) { RestTimer.stop() }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(PillShape).background(Color.White.copy(alpha = 0.15f))) {
+            Box(
+                Modifier
+                    .fillMaxWidth((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(PillShape)
+                    .background(Y2K.HoloBrush),
+            )
         }
     }
 }
 
 @Composable
-private fun MiniBtn(text: String, onClick: () -> Unit) {
+private fun MiniBtn(text: String, pink: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.border(1.dp, Y2K.LineHi, SmallCut).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
-    ) { Text(text, style = T.label.copy(color = Y2K.White, fontSize = 10.sp)) }
+        Modifier
+            .clip(PillShape)
+            .background(if (pink) Y2K.gloss(Y2K.Pink) else Y2K.gloss(Color(0xFF4A5AA8)))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), PillShape)
+            .glossHighlight(0.35f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) { Text(text, style = T.button.copy(fontSize = 10.sp)) }
 }

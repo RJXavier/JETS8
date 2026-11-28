@@ -52,12 +52,12 @@ fun BodyScreen() {
             item {
                 Panel(title = "LOG BODY WEIGHT", code = "BW") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SquareBtn("◀") { day -= 1 }
+                        SquareBtn("‹") { day -= 1 }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(relativeDay(day), style = T.tiny.copy(color = Y2K.Yellow))
+                            Text(relativeDay(day), style = T.tiny.copy(color = Y2K.Blue))
                             Text(dayLabel(day), style = T.bodyBold, textAlign = TextAlign.Center)
                         }
-                        SquareBtn("▶", enabled = day < t) { day += 1 }
+                        SquareBtn("›", enabled = day < t) { day += 1 }
                     }
                     Spacer(Modifier.height(12.dp))
                     Stepper(
@@ -85,7 +85,7 @@ fun BodyScreen() {
                     val base = entries.lastOrNull { it.epochDay <= t - 30 } ?: entries.first()
                     val change = u.w(latest.weightKg) - u.w(base.weightKg)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatTile("CURRENT", "${u.w(latest.weightKg).clean(1)}", Modifier.weight(1f), sub = u.wUnit.uppercase(), valueColor = Y2K.Yellow)
+                        StatTile("CURRENT", "${u.w(latest.weightKg).clean(1)}", Modifier.weight(1f), sub = u.wUnit.uppercase(), valueColor = Y2K.Blue)
                         StatTile("30D Δ", signed(change), Modifier.weight(1f), sub = u.wUnit.uppercase())
                         StatTile("LOW", "${u.w(entries.minOf { it.weightKg }).clean(1)}", Modifier.weight(1f), sub = u.wUnit.uppercase())
                         StatTile("HIGH", "${u.w(entries.maxOf { it.weightKg }).clean(1)}", Modifier.weight(1f), sub = u.wUnit.uppercase())
@@ -93,10 +93,10 @@ fun BodyScreen() {
                 }
                 item {
                     Panel(title = "TREND", code = range.label) {
-                        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Red) { range = Range.entries[it] }
+                        ChipRow(Range.entries.map { it.label }, range.ordinal, color = Y2K.Pink) { range = Range.entries[it] }
                         Spacer(Modifier.height(14.dp))
                         LineChart(
-                            series = listOf(ChartSeries(shown.map { it.epochDay.toDouble() to it.weightKg }, Y2K.Yellow, "BODY WEIGHT")),
+                            series = listOf(ChartSeries(shown.map { it.epochDay.toDouble() to it.weightKg }, Y2K.Blue, "BODY WEIGHT")),
                             xLabel = { shortDay(it.toLong()) },
                             yLabel = { u.w(it).clean(1) },
                             readout = { _, p -> "${shortDay(p.first.toLong())} // ${u.w(p.second).clean(1)} ${u.wUnit}" },
@@ -108,7 +108,7 @@ fun BodyScreen() {
                         }
                     }
                 }
-                item { Text("◢ HISTORY // ${entries.size} ENTRIES", style = T.label.copy(color = Y2K.Yellow)) }
+                item { Text("✦ HISTORY // ${entries.size} ENTRIES", style = T.label.copy(color = Y2K.Blue)) }
                 items(history, key = { it.id }) { e ->
                     val idx = entries.indexOf(e)
                     val prev = if (idx > 0) entries[idx - 1] else null
@@ -120,7 +120,7 @@ fun BodyScreen() {
                             style = T.tiny, modifier = Modifier.width(56.dp), textAlign = TextAlign.End,
                         )
                         Text(
-                            "  ✕", style = T.bodyBold.copy(color = Y2K.Red),
+                            "  ✕", style = T.bodyBold.copy(color = Y2K.Pink),
                             modifier = Modifier.clickable { toDelete = e }.padding(4.dp),
                         )
                     }

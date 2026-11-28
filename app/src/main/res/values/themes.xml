@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.RepCore" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/black</item>
+    <style name="Theme.RepCore" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/base</item>
     </style>
 </resources>

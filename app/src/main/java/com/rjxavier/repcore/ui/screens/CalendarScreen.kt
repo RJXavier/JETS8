@@ -11,9 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rjxavier.repcore.domain.today
 import com.rjxavier.repcore.ui.components.*
 import com.rjxavier.repcore.ui.theme.T
@@ -48,17 +52,17 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Panel(title = "MONTH VIEW", code = ym.year.toString()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SquareBtn("◀") { monthStr = ym.minusMonths(1).toString() }
+                    SquareBtn("‹") { monthStr = ym.minusMonths(1).toString() }
                     Text(
                         ym.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)).uppercase(Locale.ENGLISH),
                         style = T.title, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                     )
-                    SquareBtn("▶") { monthStr = ym.plusMonths(1).toString() }
+                    SquareBtn("›") { monthStr = ym.plusMonths(1).toString() }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row {
                     listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU").forEach {
-                        Text(it, style = T.tiny.copy(color = Y2K.Dim), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text(it, style = T.tiny.copy(color = Y2K.Muted), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -83,17 +87,17 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).background(Y2K.Yellow))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Y2K.Aqua))
                     Text(" TRAINED   ", style = T.tiny)
-                    Box(Modifier.size(10.dp).border(1.5.dp, Y2K.Red))
+                    Box(Modifier.size(10.dp).border(1.5.dp, Y2K.Pink, CircleShape))
                     Text(" TODAY   ", style = T.tiny)
-                    Box(Modifier.size(10.dp).hudCorners(Y2K.White, 5.dp, 1.dp))
+                    Box(Modifier.size(10.dp).border(1.5.dp, Y2K.Violet, CircleShape))
                     Text(" SELECTED", style = T.tiny)
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("THIS MONTH", "$sessionsThisMonth", Modifier.weight(1f), sub = "SESSIONS", valueColor = Y2K.Yellow)
+                StatTile("THIS MONTH", "$sessionsThisMonth", Modifier.weight(1f), sub = "SESSIONS", valueColor = Y2K.Blue)
                 StatTile("${ym.year}", "$sessionsThisYear", Modifier.weight(1f), sub = "SESSIONS")
                 StatTile("ALL TIME", "${trained.size}", Modifier.weight(1f), sub = "SESSIONS")
             }
@@ -116,12 +120,13 @@ private fun DayCell(
         modifier
             .aspectRatio(1f)
             .padding(2.dp)
-            .background(if (trained) Y2K.Yellow.copy(alpha = 0.85f) else Color.Transparent)
-            .border(if (isToday) 1.5.dp else 1.dp, if (isToday) Y2K.Red else Y2K.Line)
-            .then(if (isSelected) Modifier.hudCorners(Y2K.White, 7.dp, 2.dp) else Modifier)
+            .clip(CircleShape)
+            .background(if (trained) Y2K.gloss(Y2K.Aqua) else SolidColor(Color.White.copy(alpha = 0.55f)))
+            .border(if (isToday || isSelected) 2.dp else 1.dp, if (isToday) Y2K.Pink else if (isSelected) Y2K.Violet else Color.White, CircleShape)
+            .then(if (trained) Modifier.glossHighlight(0.5f) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(dayNum.toString(), style = T.label.copy(color = if (trained) Y2K.Black else Y2K.White))
+        Text(dayNum.toString(), style = T.bodyBold.copy(fontSize = 13.sp, color = if (trained) Y2K.Snow else Y2K.Ink))
     }
 }
