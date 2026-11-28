@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- HUD corner brackets -->
+    <path android:fillColor="#C8A746" android:pathData="M30,30h10v2h-8v8h-2z" />
+    <path android:fillColor="#C8A746" android:pathData="M78,78h-10v-2h8v-8h2z" />
+    <!-- Barbell -->
+    <path android:fillColor="#E6E3DC" android:pathData="M36,52.5h36v3h-36z" />
+    <path android:fillColor="#C8A746" android:pathData="M38,42h5v24h-5z" />
+    <path android:fillColor="#C8A746" android:pathData="M65,42h5v24h-5z" />
+    <path android:fillColor="#A9483E" android:pathData="M33,46h4v16h-4z" />
+    <path android:fillColor="#A9483E" android:pathData="M71,46h4v16h-4z" />
+</vector>
