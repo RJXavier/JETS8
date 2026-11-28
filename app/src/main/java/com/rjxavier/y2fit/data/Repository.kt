@@ -13,12 +13,20 @@ class Repository(private val dao: GymDao) {
     val allSets: Flow<List<WorkoutSet>> = dao.allSets()
     val trainedDays: Flow<List<Long>> = dao.trainedDays()
     val bodyWeights: Flow<List<BodyWeight>> = dao.bodyWeights()
+    val workoutDays: Flow<List<WorkoutDay>> = dao.workoutDays()
 
     private val csv = CsvIO(dao)
 
     fun exercise(id: Long): Flow<Exercise?> = dao.exercise(id)
     fun setsOnDay(day: Long): Flow<List<WorkoutSet>> = dao.setsOnDay(day)
     fun setsForExercise(id: Long): Flow<List<WorkoutSet>> = dao.setsForExercise(id)
+    fun workoutDay(day: Long): Flow<WorkoutDay?> = dao.workoutDay(day)
+
+    /** Names a day's workout; a blank name removes it. */
+    suspend fun setWorkoutName(day: Long, name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) dao.deleteWorkoutDay(day) else dao.upsertWorkoutDay(WorkoutDay(day, n))
+    }
 
     suspend fun seedIfEmpty() {
         if (dao.categoryCount() > 0 || dao.exerciseCount() > 0) return
@@ -44,13 +52,25 @@ class Repository(private val dao: GymDao) {
     suspend fun deleteSet(s: WorkoutSet) = dao.deleteSet(s)
     suspend fun deleteSetsFor(day: Long, exerciseId: Long) = dao.deleteSetsFor(day, exerciseId)
 
-    /** Copies every set from the most recent earlier workout onto [day]. Returns sets copied. */
+    /**
+     * Copies every set from [fromDay] onto [toDay] (appended after anything already logged).
+     * The workout name comes along too unless [toDay] already has one. Returns sets copied.
+     */
+    suspend fun copyWorkout(fromDay: Long, toDay: Long): Int {
+        if (fromDay == toDay) return 0
+        val sets = dao.setsOnDayOnce(fromDay)
+        if (sets.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        dao.insertSets(sets.mapIndexed { i, s -> s.copy(id = 0, epochDay = toDay, note = "", createdAt = now + i) })
+        val srcName = dao.workoutDayOnce(fromDay)?.name
+        if (srcName != null && dao.workoutDayOnce(toDay) == null) dao.upsertWorkoutDay(WorkoutDay(toDay, srcName))
+        return sets.size
+    }
+
+    /** Copies the most recent workout before [day]. Returns sets copied (0 if none). */
     suspend fun copyPreviousWorkout(day: Long): Int {
         val prev = dao.previousTrainedDay(day) ?: return 0
-        val sets = dao.setsOnDayOnce(prev)
-        val now = System.currentTimeMillis()
-        dao.insertSets(sets.mapIndexed { i, s -> s.copy(id = 0, epochDay = day, note = "", createdAt = now + i) })
-        return sets.size
+        return copyWorkout(prev, day)
     }
 
     suspend fun saveBodyWeight(day: Long, kg: Double) = dao.insertBody(BodyWeight(epochDay = day, weightKg = kg))
@@ -59,6 +79,7 @@ class Repository(private val dao: GymDao) {
     suspend fun wipeLogs() {
         dao.deleteAllSets()
         dao.deleteAllBody()
+        dao.deleteAllWorkoutDays()
     }
 
     suspend fun exportWorkouts(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportWorkouts(ctx, uri) }

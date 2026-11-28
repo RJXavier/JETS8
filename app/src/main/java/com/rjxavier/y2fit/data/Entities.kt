@@ -64,3 +64,10 @@ data class BodyWeight(
     val epochDay: Long,
     val weightKg: Double,
 )
+
+/** Optional name for a day's whole session, e.g. "Chest Day" or "Push". One row per day. */
+@Entity(tableName = "workout_days")
+data class WorkoutDay(
+    @PrimaryKey val epochDay: Long,
+    val name: String,
+)

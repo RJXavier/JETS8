@@ -28,7 +28,9 @@ import com.rjxavier.y2fit.domain.fmtDuration
 import com.rjxavier.y2fit.domain.today
 import com.rjxavier.y2fit.timer.RestTimer
 import com.rjxavier.y2fit.ui.components.HLine
+import com.rjxavier.y2fit.ui.components.FloatingBubbles
 import com.rjxavier.y2fit.ui.components.Orb
+import com.rjxavier.y2fit.ui.components.SplashScreen
 import com.rjxavier.y2fit.ui.components.glossHighlight
 import com.rjxavier.y2fit.ui.components.holoBackground
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,7 @@ fun AppRoot() {
     val units = remember(imperial) { Units(imperial) }
     val nav = rememberNavController()
     var selectedDay by rememberSaveable { mutableLongStateOf(today()) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showBottom = Tab.entries.any { it.route == route }
@@ -67,20 +70,21 @@ fun AppRoot() {
                 .fillMaxSize()
                 .holoBackground(),
         ) {
+            FloatingBubbles()
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
                     NavHost(navController = nav, startDestination = Tab.LOG.route) {
                         composable(Tab.LOG.route) {
                             LogScreen(
                                 day = selectedDay,
-                                onDayChange = { selectedDay = it },
+                                onDayChange = { selectedDay = minOf(it, today()) },
                                 onAdd = { nav.navigate("picker/$selectedDay") },
                                 onOpenExercise = { id -> nav.navigate("track/$id/$selectedDay") },
                                 onOpenCalendar = { goTab(Tab.CAL) },
                             )
                         }
                         composable(Tab.CAL.route) {
-                            CalendarScreen(selectedDay = selectedDay, onPick = { selectedDay = it; goTab(Tab.LOG) })
+                            CalendarScreen(selectedDay = selectedDay, onPick = { selectedDay = minOf(it, today()); goTab(Tab.LOG) })
                         }
                         composable(Tab.STATS.route) { ProgressScreen() }
                         composable(Tab.BODY.route) { BodyScreen() }
@@ -116,6 +120,7 @@ fun AppRoot() {
                 RestTimerBar()
                 if (showBottom) BottomBar(route) { goTab(it) }
             }
+            if (showSplash) SplashScreen { showSplash = false }
         }
     }
 }

@@ -104,4 +104,26 @@ interface GymDao {
 
     @Query("DELETE FROM body_weight")
     suspend fun deleteAllBody()
+
+    // ---- workout names
+    @Query("SELECT * FROM workout_days")
+    fun workoutDays(): Flow<List<WorkoutDay>>
+
+    @Query("SELECT * FROM workout_days")
+    suspend fun workoutDaysOnce(): List<WorkoutDay>
+
+    @Query("SELECT * FROM workout_days WHERE epochDay = :day")
+    fun workoutDay(day: Long): Flow<WorkoutDay?>
+
+    @Query("SELECT * FROM workout_days WHERE epochDay = :day")
+    suspend fun workoutDayOnce(day: Long): WorkoutDay?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWorkoutDay(d: WorkoutDay)
+
+    @Query("DELETE FROM workout_days WHERE epochDay = :day")
+    suspend fun deleteWorkoutDay(day: Long)
+
+    @Query("DELETE FROM workout_days")
+    suspend fun deleteAllWorkoutDays()
 }

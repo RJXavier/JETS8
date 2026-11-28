@@ -20,9 +20,10 @@ class CsvIO(private val dao: GymDao) {
         val sets = dao.allSetsOnce()
         val exercises = dao.allExercisesOnce().associateBy { it.id }
         val cats = dao.allCategoriesOnce().associateBy { it.id }
+        val names = dao.workoutDaysOnce().associate { it.epochDay to it.name }
         val out = ctx.contentResolver.openOutputStream(uri) ?: error("Cannot open file")
         out.bufferedWriter().use { w ->
-            w.appendLine("Date,Exercise,Category,Weight (kgs),Reps,Distance,Distance Unit,Time,Comment")
+            w.appendLine("Date,Exercise,Category,Weight (kgs),Reps,Distance,Distance Unit,Time,Comment,Workout Name")
             for (s in sets) {
                 val e = exercises[s.exerciseId] ?: continue
                 val row = listOf(
@@ -35,6 +36,7 @@ class CsvIO(private val dao: GymDao) {
                     if (s.distanceKm > 0) "km" else "",
                     if (s.durationSec > 0) fmtHms(s.durationSec) else "",
                     s.note,
+                    names[s.epochDay].orEmpty(),
                 )
                 w.appendLine(row.joinToString(",") { esc(it) })
             }
@@ -86,6 +88,8 @@ class CsvIO(private val dao: GymDao) {
         val iDist = col { it.startsWith("distance") && !it.contains("unit") }
         val iTime = col { it.startsWith("time") || it.startsWith("duration") }
         val iNote = col { it.startsWith("comment") || it.startsWith("note") }
+        val iWorkout = col { it.startsWith("workout") }
+        val dayNames = HashMap<Long, String>()
         val lbs = iW >= 0 && header[iW].contains("lb")
 
         val catCache = dao.allCategoriesOnce().associate { it.name.lowercase() to it.id }.toMutableMap()
@@ -128,6 +132,7 @@ class CsvIO(private val dao: GymDao) {
                 id.also { exCache[name.lowercase()] = it }
             }
             if (exId <= 0) { skipped++; continue }
+            f(iWorkout).takeIf { it.isNotBlank() }?.let { dayNames.putIfAbsent(day, it) }
 
             out += WorkoutSet(
                 exerciseId = exId,
@@ -141,6 +146,7 @@ class CsvIO(private val dao: GymDao) {
             )
         }
         dao.insertSets(out)
+        for ((d, n) in dayNames) if (dao.workoutDayOnce(d) == null) dao.upsertWorkoutDay(WorkoutDay(d, n))
         return "IMPORTED ${out.size} SETS" + if (skipped > 0) " // SKIPPED $skipped" else ""
     }
 

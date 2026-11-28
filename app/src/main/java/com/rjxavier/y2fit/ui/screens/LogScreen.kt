@@ -10,6 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.rjxavier.y2fit.ui.theme.PillShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,6 +50,11 @@ fun LogScreen(
     val catMap = remember(categories) { categories.associateBy { it.id } }
     val grouped = remember(sets) { sets.groupBy { it.exerciseId }.entries.toList() }
     var toClear by remember { mutableStateOf<Exercise?>(null) }
+    val workoutDay by remember(day) { app.repo.workoutDay(day) }.collectAsState(initial = null)
+    val workoutName = workoutDay?.name.orEmpty()
+    var naming by remember { mutableStateOf(false) }
+    var copying by remember { mutableStateOf(false) }
+    val isToday = day >= today()
 
     Column(Modifier.fillMaxSize()) {
         AppTitleBar("TRAINING LOG", "01")
@@ -59,9 +71,29 @@ fun LogScreen(
                 Text(relativeDay(day), style = T.label.copy(color = if (day == today()) Y2K.Blue else Y2K.Pink))
                 Text(dayLabel(day), style = T.title, textAlign = TextAlign.Center)
             }
-            SquareBtn("›") { onDayChange(day + 1) }
+            SquareBtn("›", enabled = !isToday) { if (day < today()) onDayChange(day + 1) }
         }
-        if (day != today()) {
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (workoutName.isNotBlank()) {
+                Row(
+                    Modifier.clip(PillShape).background(Y2K.TileBrush).border(1.dp, Color.White, PillShape)
+                        .clickable { naming = true }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Orb(Y2K.PinkGlow, 12.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(workoutName.uppercase(), style = T.holo.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Text("✎", style = T.label)
+                }
+            } else {
+                Y2KChip("✎ NAME THIS WORKOUT", selected = false, onClick = { naming = true })
+            }
+        }
+        if (!isToday) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Y2KChip("⟲ JUMP TO TODAY", selected = false, onClick = { onDayChange(today()) })
             }
@@ -88,13 +120,8 @@ fun LogScreen(
                         Y2KButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
                         Y2KButton(
-                            "⟳ REPEAT LAST WORKOUT",
-                            onClick = {
-                                scope.launch {
-                                    val n = app.repo.copyPreviousWorkout(day)
-                                    ctx.toast(if (n == 0) "NO EARLIER WORKOUT FOUND" else "COPIED $n SETS")
-                                }
-                            },
+                            "⧉ COPY A WORKOUT",
+                            onClick = { copying = true },
                             modifier = Modifier.fillMaxWidth(),
                             style = BtnStyle.GHOST,
                         )
@@ -138,10 +165,34 @@ fun LogScreen(
             }
         }
         if (sets.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Y2KButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Y2KButton("+ ADD EXERCISE", onAdd, Modifier.weight(2f))
+                Spacer(Modifier.width(8.dp))
+                Y2KButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.GHOST)
             }
         }
+    }
+
+    if (naming) {
+        NameWorkoutDialog(
+            current = workoutName,
+            day = day,
+            onDismiss = { naming = false },
+            onSave = { n -> scope.launch { app.repo.setWorkoutName(day, n) }; naming = false },
+        )
+    }
+    if (copying) {
+        CopyWorkoutDialog(
+            targetDay = day,
+            onDismiss = { copying = false },
+            onCopy = { from ->
+                copying = false
+                scope.launch {
+                    val n = app.repo.copyWorkout(from, day)
+                    ctx.toast(if (n == 0) "NOTHING TO COPY" else "COPIED $n SETS FROM ${shortDay(from)}")
+                }
+            },
+        )
     }
 
     toClear?.let { ex ->

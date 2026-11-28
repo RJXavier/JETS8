@@ -119,6 +119,7 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
 
     fun save() {
         val s = build(editing)
+        if (day > today()) { ctx.toast("YOU CAN'T LOG FUTURE WORKOUTS"); return }
         if (s == null) { ctx.toast("ENTER A VALUE FIRST"); return }
         scope.launch {
             if (editing != null) {
