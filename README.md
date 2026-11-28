@@ -35,12 +35,6 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <sub><b>Body weight</b></sub>
     </td>
   </tr>
-  <tr>
-    <td align="center" valign="top" colspan="3">
-      <img src="docs/screenshots/settings.png" width="230" alt="Settings and CSV backup"><br>
-      <sub><b>Settings</b></sub>
-    </td>
-  </tr>
 </table>
 
 ## Features
