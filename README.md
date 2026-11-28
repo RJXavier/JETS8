@@ -10,13 +10,13 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/splash.png" width="240" alt="Animated splash screen"> | <img src="docs/screenshots/log.png" width="240" alt="Training log with a named workout"> | <img src="docs/screenshots/track.png" width="240" alt="Logging a set with the rest timer running"> |
 
-| Progress graph | Period vs period | Calendar |
+| Progress graph | Calendar |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/graph.png" width="240" alt="Exercise progress graph"> | <img src="docs/screenshots/compare.png" width="240" alt="Comparing this period with the previous one"> | <img src="docs/screenshots/calendar.png" width="240" alt="Calendar with this month's workouts"> |
+| <img src="docs/screenshots/graph.png" width="240" alt="Exercise progress graph"> | <img src="docs/screenshots/calendar.png" width="240" alt="Calendar with this month's workouts"> |
 
-| Copy a workout | Body weight | Settings |
+| Body weight | Settings |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/copy.png" width="240" alt="Copying a past workout from the calendar"> | <img src="docs/screenshots/body.png" width="240" alt="Body weight trend"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings and CSV backup"> |
+| <img src="docs/screenshots/body.png" width="240" alt="Body weight trend"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings and CSV backup"> |
 
 ## Features
 
