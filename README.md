@@ -1,4 +1,4 @@
-# REPCORE//2K
+# Y2Fit
 
 A fully offline Android gym tracker in the spirit of FitNotes. There's no account, no sign-in, no ads, and **no INTERNET permission**. All data lives in a local Room database on the device.
 
@@ -34,7 +34,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts RepCore exports **and FitNotes CSV exports**
+- CSV import that accepts Y2Fit exports **and FitNotes CSV exports**
 - Wipe-all-logs option, behind a confirmation
 
 ## Design
@@ -52,7 +52,7 @@ Fonts: Orbitron and Rajdhani are licensed under the SIL Open Font License 1.1.
 
 ## Run it
 
-1. Open the `RepCore` folder in **Android Studio** (Ladybug or newer) with File → Open.
+1. Open the `Y2Fit` folder in **Android Studio** (Ladybug or newer) with File → Open.
 2. Let Gradle sync. Android Studio downloads AGP 8.7.3, Kotlin 2.0.21 and the Compose BOM.
 3. Plug in a phone with USB debugging enabled, or start an emulator, then press **Run ▶**.
 
@@ -63,8 +63,8 @@ Requires Android 8.0 (API 26) or newer.
 ## Project layout
 
 ```
-app/src/main/java/com/rjxavier/repcore/
-├── RepApp.kt, MainActivity.kt
+app/src/main/java/com/rjxavier/y2fit/
+├── Y2FitApp.kt, MainActivity.kt
 ├── data/      Room entities, DAO, database, repository, seed library, CSV import/export, prefs
 ├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)
 ├── timer/     RestTimer (app-wide coroutine timer)

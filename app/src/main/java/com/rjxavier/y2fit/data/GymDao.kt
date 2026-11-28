@@ -1,0 +1,107 @@
+package com.rjxavier.y2fit.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface GymDao {
+    // ---- categories
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
+    fun categories(): Flow<List<Category>>
+
+    @Query("SELECT * FROM categories")
+    suspend fun allCategoriesOnce(): List<Category>
+
+    @Query("SELECT COUNT(*) FROM categories")
+    suspend fun categoryCount(): Int
+
+    @Query("SELECT * FROM categories WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun categoryByName(name: String): Category?
+
+    @Insert
+    suspend fun insertCategory(c: Category): Long
+
+    // ---- exercises
+    @Query("SELECT * FROM exercises ORDER BY name COLLATE NOCASE")
+    fun exercises(): Flow<List<Exercise>>
+
+    @Query("SELECT * FROM exercises")
+    suspend fun allExercisesOnce(): List<Exercise>
+
+    @Query("SELECT COUNT(*) FROM exercises")
+    suspend fun exerciseCount(): Int
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    fun exercise(id: Long): Flow<Exercise?>
+
+    @Query("SELECT * FROM exercises WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun exerciseByName(name: String): Exercise?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExercise(e: Exercise): Long
+
+    @Delete
+    suspend fun deleteExercise(e: Exercise)
+
+    // ---- sets
+    @Query("SELECT * FROM sets WHERE epochDay = :day ORDER BY createdAt")
+    fun setsOnDay(day: Long): Flow<List<WorkoutSet>>
+
+    @Query("SELECT * FROM sets WHERE epochDay = :day ORDER BY createdAt")
+    suspend fun setsOnDayOnce(day: Long): List<WorkoutSet>
+
+    @Query("SELECT * FROM sets WHERE exerciseId = :exId ORDER BY epochDay, createdAt")
+    fun setsForExercise(exId: Long): Flow<List<WorkoutSet>>
+
+    @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
+    fun allSets(): Flow<List<WorkoutSet>>
+
+    @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
+    suspend fun allSetsOnce(): List<WorkoutSet>
+
+    @Query("SELECT DISTINCT epochDay FROM sets")
+    fun trainedDays(): Flow<List<Long>>
+
+    @Query("SELECT MAX(epochDay) FROM sets WHERE epochDay < :day")
+    suspend fun previousTrainedDay(day: Long): Long?
+
+    @Insert
+    suspend fun insertSet(s: WorkoutSet): Long
+
+    @Insert
+    suspend fun insertSets(list: List<WorkoutSet>)
+
+    @Update
+    suspend fun updateSet(s: WorkoutSet)
+
+    @Delete
+    suspend fun deleteSet(s: WorkoutSet)
+
+    @Query("DELETE FROM sets WHERE epochDay = :day AND exerciseId = :exId")
+    suspend fun deleteSetsFor(day: Long, exId: Long)
+
+    @Query("DELETE FROM sets")
+    suspend fun deleteAllSets()
+
+    // ---- body weight
+    @Query("SELECT * FROM body_weight ORDER BY epochDay")
+    fun bodyWeights(): Flow<List<BodyWeight>>
+
+    @Query("SELECT * FROM body_weight ORDER BY epochDay")
+    suspend fun bodyWeightsOnce(): List<BodyWeight>
+
+    /** REPLACE + unique index on epochDay = one entry per day, overwritten on re-save. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBody(b: BodyWeight)
+
+    @Delete
+    suspend fun deleteBody(b: BodyWeight)
+
+    @Query("DELETE FROM body_weight")
+    suspend fun deleteAllBody()
+}

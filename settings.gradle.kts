@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "RepCore"
+rootProject.name = "Y2Fit"
 include(":app")

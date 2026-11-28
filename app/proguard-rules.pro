@@ -1,2 +1,2 @@
 # Keep Room entities
--keep class com.rjxavier.repcore.data.** { *; }
+-keep class com.rjxavier.y2fit.data.** { *; }

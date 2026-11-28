@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.rjxavier.repcore"
+    namespace = "com.rjxavier.y2fit"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.rjxavier.repcore"
+        applicationId = "com.rjxavier.y2fit"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
