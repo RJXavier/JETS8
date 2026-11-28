@@ -27,24 +27,16 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <sub><b>Progress graph</b></sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/compare.png" width="230" alt="Comparing this period with the previous one"><br>
-      <sub><b>Period vs period</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
       <img src="docs/screenshots/calendar.png" width="230" alt="Calendar with this month's workouts"><br>
       <sub><b>Calendar</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/copy.png" width="230" alt="Copying a past workout from the calendar"><br>
-      <sub><b>Copy a workout</b></sub>
     </td>
     <td align="center" valign="top" width="33%">
       <img src="docs/screenshots/body.png" width="230" alt="Body weight trend"><br>
       <sub><b>Body weight</b></sub>
     </td>
-    <td align="center" valign="top" width="33%">
+  </tr>
+  <tr>
+    <td align="center" valign="top" colspan="3">
       <img src="docs/screenshots/settings.png" width="230" alt="Settings and CSV backup"><br>
       <sub><b>Settings</b></sub>
     </td>
