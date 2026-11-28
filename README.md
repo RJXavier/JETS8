@@ -6,17 +6,50 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 ## Screenshots
 
-| Splash | Training log | Track a set |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/splash.png" width="240" alt="Animated splash screen"> | <img src="docs/screenshots/log.png" width="240" alt="Training log with a named workout"> | <img src="docs/screenshots/track.png" width="240" alt="Logging a set with the rest timer running"> |
-
-| Progress graph | Calendar |
-|:---:||:---:|
-| <img src="docs/screenshots/graph.png" width="240" alt="Exercise progress graph"> | <img src="docs/screenshots/calendar.png" width="240" alt="Calendar with this month's workouts"> |
-
-| Body weight | Settings |
-|:---:|:---:|
-| <img src="docs/screenshots/body.png" width="240" alt="Body weight trend"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings and CSV backup"> |
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/splash.png" width="230" alt="Animated splash screen"><br>
+      <sub><b>Splash</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/log.png" width="230" alt="Training log with a named workout"><br>
+      <sub><b>Training log</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/track.png" width="230" alt="Logging a set with the rest timer running"><br>
+      <sub><b>Track a set</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/graph.png" width="230" alt="Exercise progress graph"><br>
+      <sub><b>Progress graph</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/compare.png" width="230" alt="Comparing this period with the previous one"><br>
+      <sub><b>Period vs period</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/calendar.png" width="230" alt="Calendar with this month's workouts"><br>
+      <sub><b>Calendar</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/copy.png" width="230" alt="Copying a past workout from the calendar"><br>
+      <sub><b>Copy a workout</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/body.png" width="230" alt="Body weight trend"><br>
+      <sub><b>Body weight</b></sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/settings.png" width="230" alt="Settings and CSV backup"><br>
+      <sub><b>Settings</b></sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
