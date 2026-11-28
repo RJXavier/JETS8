@@ -7,7 +7,6 @@ import com.rjxavier.y2fit.domain.clean
 import com.rjxavier.y2fit.domain.fmtHms
 import com.rjxavier.y2fit.domain.parseHms
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * CSV backup/restore. The workout format matches FitNotes' export
@@ -38,7 +37,7 @@ class CsvIO(private val dao: GymDao) {
                     s.note,
                     names[s.epochDay].orEmpty(),
                 )
-                w.appendLine(row.joinToString(",") { esc(it) })
+                w.appendLine(row.joinToString(",") { Csv.esc(it) })
             }
         }
         return sets.size
@@ -54,10 +53,9 @@ class CsvIO(private val dao: GymDao) {
         return list.size
     }
 
-    suspend fun import(ctx: Context, uri: Uri): String {
-        val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            ?: error("Cannot read file")
-        val rows = parse(text.removePrefix("﻿"))
+    /** Imports already-read CSV text. Call inside a transaction so a failure leaves nothing behind. */
+    suspend fun import(text: String): String {
+        val rows = Csv.parse(text.removePrefix("﻿"))
         if (rows.size < 2) return "NOTHING TO IMPORT"
         val header = rows[0].map { it.trim().lowercase() }
         fun col(pred: (String) -> Boolean) = header.indexOfFirst(pred)
@@ -70,7 +68,7 @@ class CsvIO(private val dao: GymDao) {
             val lbs = header[iW].contains("lb")
             var n = 0
             for (r in rows.drop(1)) {
-                val day = parseDate(r.getOrNull(iDate).orEmpty()) ?: continue
+                val day = Csv.parseDate(r.getOrNull(iDate).orEmpty()) ?: continue
                 val w = r.getOrNull(iW)?.trim()?.toDoubleOrNull() ?: continue
                 dao.insertBody(BodyWeight(epochDay = day, weightKg = if (lbs) w / KG_TO_LB else w))
                 n++
@@ -100,7 +98,7 @@ class CsvIO(private val dao: GymDao) {
 
         for (r in rows.drop(1)) {
             fun f(i: Int) = if (i >= 0) r.getOrNull(i)?.trim().orEmpty() else ""
-            val day = parseDate(f(iDate))
+            val day = Csv.parseDate(f(iDate))
             val name = f(iEx)
             if (day == null || name.isBlank()) { skipped++; continue }
             val w = f(iW).toDoubleOrNull() ?: 0.0
@@ -145,47 +143,12 @@ class CsvIO(private val dao: GymDao) {
                 createdAt = stamp++,
             )
         }
-        dao.insertSets(out)
+        // Re-importing the same file must not double the log: drop sets that already exist.
+        val (fresh, dupes) = Csv.dedupe(dao.allSetsOnce(), out)
+        dao.insertSets(fresh)
         for ((d, n) in dayNames) if (dao.workoutDayOnce(d) == null) dao.upsertWorkoutDay(WorkoutDay(d, n))
-        return "IMPORTED ${out.size} SETS" + if (skipped > 0) " // SKIPPED $skipped" else ""
-    }
-
-    private fun esc(v: String): String =
-        if (v.any { it == ',' || it == '"' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
-
-    private val altFormats = listOf("yyyy/MM/dd", "dd/MM/yyyy", "d/M/yyyy").map { DateTimeFormatter.ofPattern(it) }
-
-    private fun parseDate(s: String): Long? {
-        val t = s.trim().take(10)
-        if (t.isEmpty()) return null
-        runCatching { return LocalDate.parse(t).toEpochDay() }
-        for (f in altFormats) runCatching { return LocalDate.parse(t, f).toEpochDay() }
-        return null
-    }
-
-    /** RFC-4180-ish parser: handles quoted fields, escaped quotes and newlines inside quotes. */
-    private fun parse(text: String): List<List<String>> {
-        val rows = mutableListOf<List<String>>()
-        var row = mutableListOf<String>()
-        val sb = StringBuilder()
-        var inQuotes = false
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (inQuotes) {
-                if (c == '"') {
-                    if (i + 1 < text.length && text[i + 1] == '"') { sb.append('"'); i++ } else inQuotes = false
-                } else sb.append(c)
-            } else when (c) {
-                '"' -> inQuotes = true
-                ',' -> { row.add(sb.toString()); sb.clear() }
-                '\r' -> {}
-                '\n' -> { row.add(sb.toString()); sb.clear(); rows.add(row); row = mutableListOf() }
-                else -> sb.append(c)
-            }
-            i++
-        }
-        if (sb.isNotEmpty() || row.isNotEmpty()) { row.add(sb.toString()); rows.add(row) }
-        return rows.filter { r -> r.any { it.isNotBlank() } }
+        return "IMPORTED ${fresh.size} SETS" +
+            (if (dupes > 0) " // $dupes ALREADY LOGGED" else "") +
+            (if (skipped > 0) " // SKIPPED $skipped" else "")
     }
 }

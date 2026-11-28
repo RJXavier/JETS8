@@ -2,11 +2,14 @@ package com.rjxavier.y2fit.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
-class Repository(private val dao: GymDao) {
+class Repository(private val db: AppDatabase) {
+
+    private val dao: GymDao = db.dao()
 
     val categories: Flow<List<Category>> = dao.categories()
     val exercises: Flow<List<Exercise>> = dao.exercises()
@@ -28,8 +31,8 @@ class Repository(private val dao: GymDao) {
         if (n.isEmpty()) dao.deleteWorkoutDay(day) else dao.upsertWorkoutDay(WorkoutDay(day, n))
     }
 
-    suspend fun seedIfEmpty() {
-        if (dao.categoryCount() > 0 || dao.exerciseCount() > 0) return
+    suspend fun seedIfEmpty(): Unit = db.withTransaction {
+        if (dao.categoryCount() > 0 || dao.exerciseCount() > 0) return@withTransaction
         for ((catName, list) in Seed.library) {
             val catId = dao.insertCategory(Category(name = catName))
             list.forEach { (name, type) -> dao.insertExercise(Exercise(name = name, categoryId = catId, type = type)) }
@@ -37,12 +40,12 @@ class Repository(private val dao: GymDao) {
     }
 
     /** Returns the new exercise id, or -1 if the name already exists / no category given. */
-    suspend fun addExercise(name: String, categoryId: Long?, newCategory: String, type: ExerciseType): Long {
-        if (name.isBlank() || dao.exerciseByName(name) != null) return -1
+    suspend fun addExercise(name: String, categoryId: Long?, newCategory: String, type: ExerciseType): Long = db.withTransaction {
+        if (name.isBlank() || dao.exerciseByName(name) != null) return@withTransaction -1L
         val catId = if (newCategory.isNotBlank()) {
             dao.categoryByName(newCategory)?.id ?: dao.insertCategory(Category(name = newCategory))
-        } else categoryId ?: return -1
-        return dao.insertExercise(Exercise(name = name, categoryId = catId, type = type))
+        } else categoryId ?: return@withTransaction -1L
+        dao.insertExercise(Exercise(name = name, categoryId = catId, type = type))
     }
 
     suspend fun deleteExercise(e: Exercise) = dao.deleteExercise(e)
@@ -56,15 +59,15 @@ class Repository(private val dao: GymDao) {
      * Copies every set from [fromDay] onto [toDay] (appended after anything already logged).
      * The workout name comes along too unless [toDay] already has one. Returns sets copied.
      */
-    suspend fun copyWorkout(fromDay: Long, toDay: Long): Int {
-        if (fromDay == toDay) return 0
+    suspend fun copyWorkout(fromDay: Long, toDay: Long): Int = db.withTransaction {
+        if (fromDay == toDay) return@withTransaction 0
         val sets = dao.setsOnDayOnce(fromDay)
-        if (sets.isEmpty()) return 0
+        if (sets.isEmpty()) return@withTransaction 0
         val now = System.currentTimeMillis()
         dao.insertSets(sets.mapIndexed { i, s -> s.copy(id = 0, epochDay = toDay, note = "", createdAt = now + i) })
         val srcName = dao.workoutDayOnce(fromDay)?.name
         if (srcName != null && dao.workoutDayOnce(toDay) == null) dao.upsertWorkoutDay(WorkoutDay(toDay, srcName))
-        return sets.size
+        sets.size
     }
 
     /** Copies the most recent workout before [day]. Returns sets copied (0 if none). */
@@ -76,7 +79,7 @@ class Repository(private val dao: GymDao) {
     suspend fun saveBodyWeight(day: Long, kg: Double) = dao.insertBody(BodyWeight(epochDay = day, weightKg = kg))
     suspend fun deleteBodyWeight(b: BodyWeight) = dao.deleteBody(b)
 
-    suspend fun wipeLogs() {
+    suspend fun wipeLogs(): Unit = db.withTransaction {
         dao.deleteAllSets()
         dao.deleteAllBody()
         dao.deleteAllWorkoutDays()
@@ -84,5 +87,11 @@ class Repository(private val dao: GymDao) {
 
     suspend fun exportWorkouts(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportWorkouts(ctx, uri) }
     suspend fun exportBody(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportBody(ctx, uri) }
-    suspend fun importCsv(ctx: Context, uri: Uri): String = withContext(Dispatchers.IO) { csv.import(ctx, uri) }
+    suspend fun importCsv(ctx: Context, uri: Uri): String {
+        val text = withContext(Dispatchers.IO) {
+            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        } ?: error("Cannot read file")
+        // All-or-nothing: a bad row halfway through rolls back the categories, exercises and sets added before it.
+        return db.withTransaction { csv.import(text) }
+    }
 }

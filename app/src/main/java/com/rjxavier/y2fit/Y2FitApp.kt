@@ -20,7 +20,7 @@ class Y2FitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        repo = Repository(AppDatabase.build(this).dao())
+        repo = Repository(AppDatabase.build(this))
         prefs = Prefs(this)
         appScope.launch { repo.seedIfEmpty() }
     }

@@ -130,7 +130,7 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
                 val prevBest = allSets.maxOfOrNull { prKey(it, ex.type) } ?: 0.0
                 app.repo.addSet(s)
                 note = ""
-                if (allSets.isNotEmpty() && prKey(s, ex.type) > prevBest + 1e-9) ctx.toast("★ NEW PERSONAL RECORD ★")
+                if (prKey(s, ex.type) > prevBest + 1e-9) ctx.toast("★ NEW PERSONAL RECORD ★")
                 if (autoRest) RestTimer.start(ctx, restSec)
             }
         }
