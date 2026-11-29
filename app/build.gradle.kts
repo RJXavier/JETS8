@@ -6,11 +6,10 @@ plugins {
 }
 
 android {
-    namespace = "com.rjxavier.y2fit"
+    namespace = "com.rjxavier.jets8"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.rjxavier.y2fit"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

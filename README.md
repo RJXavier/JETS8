@@ -79,7 +79,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts JETS8 exports (and older Y2Fit ones), plus CSVs from other gym logs that use the same columns. Workout names are included in JETS8 exports.
+- CSV import that accepts JETS8 exports, plus CSVs from other gym logs that use the same columns. Workout names are included in JETS8 exports.
 - Wipe-all-logs option, behind a confirmation
 
 ## Design
@@ -111,7 +111,7 @@ Requires Android 8.0 (API 26) or newer.
 ## Project layout
 
 ```
-app/src/main/java/com/rjxavier/y2fit/
+app/src/main/java/com/rjxavier/jets8/
 ├── Jets8App.kt, MainActivity.kt
 ├── data/      Room entities (incl. named workout days), DAO, database + migrations, repository, seed library, CSV, prefs
 ├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)

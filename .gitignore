@@ -1,12 +1,16 @@
+# Android Studio / IntelliJ
 *.iml
-.gradle
-/local.properties
 /.idea
-.DS_Store
+
+# Gradle and build outputs
+.gradle
 /build
 /app/build
 /app/release
-/captures
-.externalNativeBuild
-.cxx
 /.kotlin
+
+# Machine-specific SDK path
+/local.properties
+
+# macOS
+.DS_Store
