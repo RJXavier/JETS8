@@ -1,6 +1,6 @@
 # JETS8
 
-A fully offline Android gym tracker in the spirit of FitNotes. There's no account, no sign-in, no ads, and **no INTERNET permission**. All data lives in a local Room database on the device.
+A fully offline Android gym tracker. There's no account, no sign-in, no ads, and **no INTERNET permission**. All data lives in a local Room database on the device.
 
 Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are drawn by hand on a Compose `Canvas`, so the app uses no chart library and has a small dependency footprint.
 
@@ -8,31 +8,39 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 <table>
   <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/splash.png" width="230" alt="Animated splash screen"><br>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/splash.png" width="200" alt="Sticker-slam launch splash"><br>
       <sub><b>Splash</b></sub>
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/log.png" width="230" alt="Training log with a named workout"><br>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/log.png" width="200" alt="Training log with collapsible exercise cards"><br>
       <sub><b>Training log</b></sub>
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/track.png" width="230" alt="Logging a set with the rest timer running"><br>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/track.png" width="200" alt="Logging a set with LED steppers"><br>
       <sub><b>Track a set</b></sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/graph.png" width="200" alt="Estimated 1RM progress graph"><br>
+      <sub><b>Progress graph</b></sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/graph.png" width="230" alt="Exercise progress graph"><br>
-      <sub><b>Progress graph</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/calendar.png" width="230" alt="Calendar with this month's workouts"><br>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/calendar.png" width="200" alt="Month calendar with trained days"><br>
       <sub><b>Calendar</b></sub>
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/body.png" width="230" alt="Body weight trend"><br>
-      <sub><b>Body weight</b></sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/analytics.png" width="200" alt="Stats overview, weekly volume and training split"><br>
+      <sub><b>Stats</b></sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/body.png" width="200" alt="Body weight trend and BMI"><br>
+      <sub><b>Body</b></sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/settings.png" width="200" alt="Settings with units, rest timer and CSV backup"><br>
+      <sub><b>Settings</b></sub>
     </td>
   </tr>
 </table>
@@ -71,7 +79,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts JETS8 exports (and older Y2Fit ones) **and FitNotes CSV exports**. Workout names are included in JETS8 exports.
+- CSV import that accepts JETS8 exports (and older Y2Fit ones), plus CSVs from other gym logs that use the same columns. Workout names are included in JETS8 exports.
 - Wipe-all-logs option, behind a confirmation
 
 ## Design
@@ -81,9 +89,10 @@ A sleek Shibuya-punk look:
 - Cel-shaded controls: flat fills, thin black outlines and small hard offset shadows (no blur). Buttons press down into their shadow.
 - White cards with a colour swatch for the category; sets line up in columns (weight · reps · e1RM · ★) so lists scan at a glance. Collapsed cards turn into a quiet dashed outline.
 - Text tabs, chips and the bottom bar mark the selected item with a slanted red underline
-- Header navigation for the day or month, with the weekday or month in Japanese
-- Black LED boards with yellow dot-matrix digits for number inputs, summary strips, charts, the calendar grid and the rest timer
+- Every tab has the same header band: the JETS8 logo, the section name and its Japanese label, with day or month navigation on Log and Calendar
+- Black LED boards with yellow dot-matrix digits for number inputs, summary strips, charts and the rest timer
 - Settings laid out as rows with segmented toggles, and hazard tape on Wipe All Logs
+- Short, quiet animations: screens fade, selection underlines grow, buttons sink when pressed, cards fold smoothly and charts draw themselves in
 - A sticker-slam launch splash. The Android 12+ system splash is blanked so the app opens straight into it.
 - Fonts: **Dela Gothic One** for headings, **Space Mono** for text and numbers, and **DotGothic16** for LED digits and Japanese labels. All are bundled in `res/font`, so they work offline.
 
@@ -92,7 +101,7 @@ Fonts: Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Op
 ## Run it
 
 1. Open the project folder in **Android Studio** (Ladybug or newer) with File → Open.
-2. Let Gradle sync. Android Studio downloads AGP 8.7.3, Kotlin 2.0.21 and the Compose BOM.
+2. Let Gradle sync. Android Studio downloads AGP 8.13, Kotlin 2.0.21 and the Compose BOM.
 3. Plug in a phone with USB debugging enabled, or start an emulator, then press **Run ▶**.
 
 To get an installable APK, use Build → Build App Bundle(s) / APK(s) → Build APK(s).

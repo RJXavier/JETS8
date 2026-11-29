@@ -9,9 +9,9 @@ import com.rjxavier.y2fit.domain.parseHms
 import java.time.LocalDate
 
 /**
- * CSV backup/restore. The workout format matches FitNotes' export
+ * CSV backup/restore. The workout format uses common gym-log columns
  * (Date,Exercise,Category,Weight,Reps,Distance,Distance Unit,Time,Comment)
- * so a FitNotes export can be imported directly.
+ * so exports from other apps that use them can be imported directly.
  */
 class CsvIO(private val dao: GymDao) {
 

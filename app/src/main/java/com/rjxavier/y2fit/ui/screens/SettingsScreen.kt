@@ -113,7 +113,7 @@ fun SettingsScreen() {
                 }
                 Hairline()
                 KeyValueRow("Import CSV", onClick = { importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }) {
-                    Text("JETS8 or FitNotes ›", style = T.tiny.copy(color = Punk.Faint))
+                    Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -123,8 +123,8 @@ fun SettingsScreen() {
                 Logo(fontSize = 12)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Fully offline gym tracker. No account, no sign-in, no ads, no network permission. " +
-                        "Everything lives on this device — back it up with CSV export.",
+                    "The only gym tracker you need." + " No account, no ads, no permissions." +
+                        " All Punk. No Corpo.",
                     style = T.tiny.copy(color = Punk.Faint),
                 )
             }

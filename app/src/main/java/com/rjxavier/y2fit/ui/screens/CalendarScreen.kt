@@ -38,7 +38,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val sessionsThisYear = trainedSet.count { it in yearStart..yearEnd }
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = null, jp = "カレンダー") {
+        AppHeader(section = "CALENDAR", jp = "カレンダー") {
             HeaderNav(
                 kicker = "${jpMonth(ym)} · ${monthDays.size} sessions",
                 title = monthTitle(ym),

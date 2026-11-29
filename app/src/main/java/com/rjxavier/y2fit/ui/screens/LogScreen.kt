@@ -65,7 +65,7 @@ fun LogScreen(
     val isToday = day >= t
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = null, jp = "筋トレ") {
+        AppHeader(section = "LOG", jp = "筋トレ") {
             HeaderNav(
                 kicker = "${relativeDay(day)} · ${jpWeekday(day)}",
                 title = headerDay(day),

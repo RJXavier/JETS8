@@ -47,7 +47,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
+        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
@@ -74,6 +74,6 @@ fun SplashScreen(onFinished: () -> Unit) {
                     .padding(horizontal = 10.dp, vertical = 2.dp),
             ) { Text("筋トレ · GYM LOG", style = T.jp.copy(fontSize = 15.sp)) }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
     }
 }
