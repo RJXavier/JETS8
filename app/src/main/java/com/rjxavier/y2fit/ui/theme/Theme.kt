@@ -45,7 +45,6 @@ object Punk {
 
     // LED boards
     val Led = Color(0xFFFFD400)
-    val LedDim = Color(0xFFA8A39A)
     val LedRed = Color(0xFFFF6A5E)
     val LedGrid = Color(0x33FFD400)
 }
@@ -64,7 +63,6 @@ object T {
     val title = TextStyle(color = Punk.Ink, fontFamily = Dela, fontSize = 13.sp)
     val button = TextStyle(color = Punk.White, fontFamily = Dela, fontSize = 13.sp, letterSpacing = 0.5.sp)
     val chip = TextStyle(color = Punk.Ink, fontFamily = Dela, fontSize = 11.sp)
-    val num = TextStyle(color = Punk.Ink, fontFamily = Dela, fontSize = 18.sp)
     val body = TextStyle(color = Punk.Ink, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 14.sp)
     val bodyBold = TextStyle(color = Punk.Ink, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     val label = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp)
@@ -85,7 +83,7 @@ fun catColor(categoryId: Long): Color = CatPalette[((categoryId % CatPalette.siz
 fun onColor(c: Color): Color = if (c.luminance() > 0.45f) Punk.Ink else Punk.White
 
 @Composable
-fun Y2FitTheme(content: @Composable () -> Unit) {
+fun Jets8Theme(content: @Composable () -> Unit) {
     val scheme = lightColorScheme(
         primary = Punk.Red, onPrimary = Punk.White,
         secondary = Punk.Yellow, onSecondary = Punk.Ink,

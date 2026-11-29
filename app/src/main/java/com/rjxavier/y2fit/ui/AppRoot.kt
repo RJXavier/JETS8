@@ -1,5 +1,14 @@
 package com.rjxavier.y2fit.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +35,7 @@ import com.rjxavier.y2fit.domain.today
 import com.rjxavier.y2fit.timer.RestTimer
 import com.rjxavier.y2fit.ui.components.InkLine
 import com.rjxavier.y2fit.ui.components.slantUnderline
+import com.rjxavier.y2fit.ui.components.underlineProgress
 import com.rjxavier.y2fit.ui.components.SplashScreen
 import com.rjxavier.y2fit.ui.screens.*
 import com.rjxavier.y2fit.ui.theme.Punk
@@ -57,7 +67,15 @@ fun AppRoot() {
         Box(Modifier.fillMaxSize().background(Punk.Screen)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
-                    NavHost(navController = nav, startDestination = Tab.LOG.route) {
+                    // Quick fades between screens; pushed screens also nudge in from the side.
+                    NavHost(
+                        navController = nav,
+                        startDestination = Tab.LOG.route,
+                        enterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(200)) { it / 12 } },
+                        exitTransition = { fadeOut(tween(120)) },
+                        popEnterTransition = { fadeIn(tween(160)) },
+                        popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { it / 12 } },
+                    ) {
                         composable(Tab.LOG.route) {
                             LogScreen(
                                 day = selectedDay,
@@ -127,7 +145,7 @@ private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
                 Box(Modifier.weight(1f).clickable { onSelect(t) }.padding(top = 12.dp), contentAlignment = Alignment.Center) {
                     Text(
                         t.label, style = T.chip.copy(fontSize = 12.sp, color = if (sel) Punk.Ink else Punk.Faint),
-                        modifier = Modifier.slantUnderline(sel).padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
+                        modifier = Modifier.slantUnderline(underlineProgress(sel)).padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -141,21 +159,30 @@ private fun RestTimerBar() {
     val remaining by RestTimer.remaining.collectAsState()
     val total by RestTimer.total.collectAsState()
     val ctx = LocalContext.current
-    val r = remaining ?: return
-    val urgent = r <= 5
-    Column(Modifier.fillMaxWidth().background(Punk.Ink)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("● REST", style = T.caps.copy(color = Punk.Red))
-            Spacer(Modifier.width(12.dp))
-            Text(fmtDuration(r), style = T.led.copy(fontSize = 26.sp, letterSpacing = 3.sp, color = if (urgent) Punk.LedRed else Punk.Led))
-            Spacer(Modifier.weight(1f))
-            TimerBtn("−15") { RestTimer.add(ctx, -15) }
-            Spacer(Modifier.width(6.dp))
-            TimerBtn("+15") { RestTimer.add(ctx, 15) }
-            Spacer(Modifier.width(6.dp))
-            TimerBtn("SKIP", red = true) { RestTimer.stop() }
+    // Keep showing the last value while the bar slides away.
+    var last by remember { mutableIntStateOf(0) }
+    LaunchedEffect(remaining) { remaining?.let { last = it } }
+    val r = remaining ?: last
+    val progress by animateFloatAsState((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f), tween(250), label = "rest")
+    AnimatedVisibility(
+        visible = remaining != null,
+        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+        exit = shrinkVertically(tween(160)) + fadeOut(tween(160)),
+    ) {
+        Column(Modifier.fillMaxWidth().background(Punk.Ink)) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("● REST", style = T.caps.copy(color = Punk.Red))
+                Spacer(Modifier.width(12.dp))
+                Text(fmtDuration(r), style = T.led.copy(fontSize = 26.sp, letterSpacing = 3.sp, color = if (r <= 5) Punk.LedRed else Punk.Led))
+                Spacer(Modifier.weight(1f))
+                TimerBtn("−15") { RestTimer.add(ctx, -15) }
+                Spacer(Modifier.width(6.dp))
+                TimerBtn("+15") { RestTimer.add(ctx, 15) }
+                Spacer(Modifier.width(6.dp))
+                TimerBtn("SKIP", red = true) { RestTimer.stop() }
+            }
+            Box(Modifier.fillMaxWidth(progress).height(3.dp).background(Punk.Led))
         }
-        Box(Modifier.fillMaxWidth((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)).height(3.dp).background(Punk.Led))
     }
 }
 

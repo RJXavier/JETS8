@@ -3,7 +3,6 @@ package com.rjxavier.y2fit.ui.screens
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rjxavier.y2fit.Y2FitApp
+import com.rjxavier.y2fit.Jets8App
 import com.rjxavier.y2fit.data.Exercise
 import com.rjxavier.y2fit.data.ExerciseType
 import com.rjxavier.y2fit.data.WorkoutSet
@@ -36,9 +35,9 @@ import kotlin.math.abs
 val LocalUnits = staticCompositionLocalOf { Units(false) }
 
 @Composable
-fun rememberApp(): Y2FitApp {
+fun rememberApp(): Jets8App {
     val ctx = LocalContext.current
-    return remember(ctx) { ctx.applicationContext as Y2FitApp }
+    return remember(ctx) { ctx.applicationContext as Jets8App }
 }
 
 fun Context.toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

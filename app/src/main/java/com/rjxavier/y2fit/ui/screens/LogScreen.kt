@@ -1,5 +1,7 @@
 package com.rjxavier.y2fit.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -11,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,12 +134,14 @@ fun LogScreen(
                                 style = T.tiny.copy(color = Punk.Faint), maxLines = 1,
                             )
                             if (isCollapsed && entry.value.any { it.id in bestIds }) { Spacer(Modifier.width(4.dp)); Star(12) }
+                            val turn by animateFloatAsState(if (isCollapsed) -90f else 0f, tween(180), label = "fold")
                             Text(
-                                if (isCollapsed) "▸" else "▾",
+                                "▾",
                                 style = T.head.copy(fontSize = 15.sp),
                                 modifier = Modifier
                                     .clickable { collapsed = if (isCollapsed) collapsed - exId else collapsed + exId }
-                                    .padding(start = 10.dp, end = 2.dp),
+                                    .padding(start = 10.dp, end = 2.dp)
+                                    .graphicsLayer { rotationZ = turn },
                             )
                         },
                     ) {

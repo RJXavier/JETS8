@@ -10,7 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Simple service locator: one database, one repository, one prefs store. */
-class Y2FitApp : Application() {
+class Jets8App : Application() {
     lateinit var repo: Repository
         private set
     lateinit var prefs: Prefs

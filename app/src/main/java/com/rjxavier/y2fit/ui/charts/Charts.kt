@@ -1,5 +1,7 @@
 package com.rjxavier.y2fit.ui.charts
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -63,6 +66,12 @@ fun LineChart(
     val maxY = rawMaxY + padY
 
     var selected by remember(series) { mutableStateOf<Pair<Int, Int>?>(null) }
+    // The lines draw themselves in left to right whenever the data changes.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(series) {
+        reveal.snapTo(0f)
+        reveal.animateTo(1f, tween(450))
+    }
     val sel: Pair<ChartSeries, Pair<Double, Double>>? = selected?.let { (si, pi) ->
         series.getOrNull(si)?.let { s -> s.points.getOrNull(pi)?.let { p -> s to p } }
     }
@@ -120,26 +129,28 @@ fun LineChart(
                     drawLine(Punk.LedGrid, Offset(0f, y), Offset(size.width, y), 1f)
                 }
 
-                series.forEachIndexed { si, s ->
-                    if (s.points.isEmpty()) return@forEachIndexed
-                    val line = Path()
-                    s.points.forEachIndexed { i, p ->
-                        if (i == 0) line.moveTo(px(p.first), py(p.second)) else line.lineTo(px(p.first), py(p.second))
-                    }
-                    val primary = si == 0
-                    drawPath(
-                        line, s.color,
-                        style = Stroke(
-                            width = (if (primary) 3.dp else 2.5.dp).toPx(),
-                            cap = StrokeCap.Square, join = StrokeJoin.Bevel,
-                            pathEffect = if (primary) null else PathEffect.dashPathEffect(floatArrayOf(14f, 9f)),
-                        ),
-                    )
-                    val r = 3.5.dp.toPx()
-                    s.points.forEach { p ->
-                        val tl = Offset(px(p.first) - r, py(p.second) - r)
-                        drawRect(if (primary) Punk.Red else Punk.Ink, tl, Size(r * 2, r * 2))
-                        drawRect(s.color, tl, Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
+                clipRect(right = size.width * reveal.value) {
+                    series.forEachIndexed { si, s ->
+                        if (s.points.isEmpty()) return@forEachIndexed
+                        val line = Path()
+                        s.points.forEachIndexed { i, p ->
+                            if (i == 0) line.moveTo(px(p.first), py(p.second)) else line.lineTo(px(p.first), py(p.second))
+                        }
+                        val primary = si == 0
+                        drawPath(
+                            line, s.color,
+                            style = Stroke(
+                                width = (if (primary) 3.dp else 2.5.dp).toPx(),
+                                cap = StrokeCap.Square, join = StrokeJoin.Bevel,
+                                pathEffect = if (primary) null else PathEffect.dashPathEffect(floatArrayOf(14f, 9f)),
+                            ),
+                        )
+                        val r = 3.5.dp.toPx()
+                        s.points.forEach { p ->
+                            val tl = Offset(px(p.first) - r, py(p.second) - r)
+                            drawRect(if (primary) Punk.Red else Punk.Ink, tl, Size(r * 2, r * 2))
+                            drawRect(s.color, tl, Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
+                        }
                     }
                 }
 
@@ -188,6 +199,12 @@ fun BarChart(
 ) {
     if (values.isEmpty()) return
     var selected by remember(values) { mutableIntStateOf(values.lastIndex) }
+    // Bars grow up from the baseline whenever the data changes.
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(values) {
+        grow.snapTo(0f)
+        grow.animateTo(1f, tween(350))
+    }
     val maxV = (values.maxOrNull() ?: 0.0).coerceAtLeast(1e-9)
     Column(modifier.fillMaxWidth()) {
         Canvas(
@@ -204,7 +221,7 @@ fun BarChart(
             val slot = size.width / values.size
             val bw = slot * 0.66f
             values.forEachIndexed { i, v ->
-                val bh = (v / maxV * (size.height - 4f)).toFloat().coerceAtLeast(2.dp.toPx())
+                val bh = (v / maxV * (size.height - 4f) * grow.value).toFloat().coerceAtLeast(2.dp.toPx())
                 val left = i * slot + (slot - bw) / 2
                 drawRect(if (i == selected) Punk.Red else if (v > 0) Punk.Ink else Punk.Quiet, Offset(left, size.height - bh), Size(bw, bh))
             }

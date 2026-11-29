@@ -3,5 +3,5 @@
     <color name="base">#FFF2EEE6</color>
     <!-- Matches the paper so the system splash blends into the sticker splash. -->
     <color name="splash">#FFEFE9DC</color>
-    <color name="ic_launcher_background">#FFFFD400</color>
+    <color name="ic_launcher_background">#FF111111</color>
 </resources>

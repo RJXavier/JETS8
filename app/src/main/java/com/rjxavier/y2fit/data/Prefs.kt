@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Small settings store backed by SharedPreferences, exposed as StateFlows for Compose. */
 class Prefs(context: Context) {
+    // Original file name kept so existing settings survive the rename to JETS8.
     private val sp = context.getSharedPreferences("y2fit_prefs", Context.MODE_PRIVATE)
 
     private val _imperial = MutableStateFlow(sp.getBoolean(K_IMPERIAL, false))

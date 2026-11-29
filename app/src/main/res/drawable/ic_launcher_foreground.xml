@@ -1,25 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- JETS8 icon: blocky "JS8" in cream with a hard red shadow and the red rule underneath, on ink. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Cel-shaded barbell sticker on safety yellow, tilted like it was slapped on. -->
-    <group android:pivotX="54" android:pivotY="54" android:rotation="-12">
-        <!-- hard shadow -->
-        <path android:fillColor="#111111" android:pathData="M33,53h46v6h-46z" />
-        <path android:fillColor="#111111" android:pathData="M36,42h9v26h-9z" />
-        <path android:fillColor="#111111" android:pathData="M67,42h9v26h-9z" />
-        <!-- bar -->
-        <path android:fillColor="#FFFFFF" android:strokeColor="#111111" android:strokeWidth="2"
-            android:pathData="M30,50.5h48v5h-48z" />
-        <!-- red plates with ink outlines -->
-        <path android:fillColor="#E10600" android:strokeColor="#111111" android:strokeWidth="2.5"
-            android:pathData="M33,39h9v28h-9z" />
-        <path android:fillColor="#E10600" android:strokeColor="#111111" android:strokeWidth="2.5"
-            android:pathData="M64,39h9v28h-9z" />
-        <!-- collars -->
-        <path android:fillColor="#111111" android:pathData="M27,48h4v10h-4z" />
-        <path android:fillColor="#111111" android:pathData="M75,48h4v10h-4z" />
-    </group>
+    <!-- hard shadow -->
+    <path android:fillColor="#E10600" android:pathData="M39.5,40.5h5v26h-5zM30.5,61.5h14v5h-14zM30.5,56h5v5.5h-5zM48.5,40.5h14v5h-14zM48.5,40.5h5v15.5h-5zM48.5,51h14v5h-14zM57.5,51h5v15.5h-5zM48.5,61.5h14v5h-14zM66.5,40.5h14v5h-14zM66.5,51h14v5h-14zM66.5,61.5h14v5h-14zM66.5,40.5h5v26h-5zM75.5,40.5h5v26h-5z" />
+    <!-- letters -->
+    <path android:fillColor="#F2EEE6" android:pathData="M37,38h5v26h-5zM28,59h14v5h-14zM28,53.5h5v5.5h-5zM46,38h14v5h-14zM46,38h5v15.5h-5zM46,48.5h14v5h-14zM55,48.5h5v15.5h-5zM46,59h14v5h-14zM64,38h14v5h-14zM64,48.5h14v5h-14zM64,59h14v5h-14zM64,38h5v26h-5zM73,38h5v26h-5z" />
+    <!-- red rule -->
+    <path android:fillColor="#E10600" android:pathData="M28,70h52.5v3.5h-52.5z" />
 </vector>

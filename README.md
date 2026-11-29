@@ -1,4 +1,4 @@
-# Y2Fit
+# JETS8
 
 A fully offline Android gym tracker in the spirit of FitNotes. There's no account, no sign-in, no ads, and **no INTERNET permission**. All data lives in a local Room database on the device.
 
@@ -71,7 +71,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts Y2Fit exports **and FitNotes CSV exports**. Workout names are included in Y2Fit exports.
+- CSV import that accepts JETS8 exports (and older Y2Fit ones) **and FitNotes CSV exports**. Workout names are included in JETS8 exports.
 - Wipe-all-logs option, behind a confirmation
 
 ## Design
@@ -91,7 +91,7 @@ Fonts: Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Op
 
 ## Run it
 
-1. Open the `Y2Fit` folder in **Android Studio** (Ladybug or newer) with File → Open.
+1. Open the project folder in **Android Studio** (Ladybug or newer) with File → Open.
 2. Let Gradle sync. Android Studio downloads AGP 8.7.3, Kotlin 2.0.21 and the Compose BOM.
 3. Plug in a phone with USB debugging enabled, or start an emulator, then press **Run ▶**.
 
@@ -103,7 +103,7 @@ Requires Android 8.0 (API 26) or newer.
 
 ```
 app/src/main/java/com/rjxavier/y2fit/
-├── Y2FitApp.kt, MainActivity.kt
+├── Jets8App.kt, MainActivity.kt
 ├── data/      Room entities (incl. named workout days), DAO, database + migrations, repository, seed library, CSV, prefs
 ├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)
 ├── timer/     RestTimer (app-wide coroutine timer)

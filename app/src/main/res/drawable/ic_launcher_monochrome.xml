@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon version: the JS8 letters and rule only, without the shadow, so the single tone stays crisp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M37,38h5v26h-5zM28,59h14v5h-14zM28,53.5h5v5.5h-5zM46,38h14v5h-14zM46,38h5v15.5h-5zM46,48.5h14v5h-14zM55,48.5h5v15.5h-5zM46,59h14v5h-14zM64,38h14v5h-14zM64,48.5h14v5h-14zM64,59h14v5h-14zM64,38h5v26h-5zM73,38h5v26h-5zM28,70h52.5v3.5h-52.5z" />
+</vector>

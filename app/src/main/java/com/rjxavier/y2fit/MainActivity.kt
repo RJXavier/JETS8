@@ -7,7 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.rjxavier.y2fit.ui.AppRoot
-import com.rjxavier.y2fit.ui.theme.Y2FitTheme
+import com.rjxavier.y2fit.ui.theme.Jets8Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContent {
-            Y2FitTheme { AppRoot() }
+            Jets8Theme { AppRoot() }
         }
     }
 }

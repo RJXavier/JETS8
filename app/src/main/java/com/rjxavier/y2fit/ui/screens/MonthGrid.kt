@@ -1,5 +1,7 @@
 package com.rjxavier.y2fit.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,8 +35,8 @@ fun monthTitle(m: YearMonth): String {
 }
 
 /**
- * Monday-first month grid on a black panel, so the month stands out from the cream page.
- * Trained days are red squares, today has a yellow outline and the selected day a white one.
+ * Monday-first month grid on a white card, like the other cards. Trained days are red squares,
+ * today is yellow (or red with a yellow edge if trained) and the selected day has an ink outline.
  * Future days can't be picked, and you can't page past the current month. [showNav] adds
  * its own ‹ month › row (the Calendar tab puts that in its header instead).
  */
@@ -50,10 +52,6 @@ fun MonthGrid(
 ) {
     val t = today()
     val thisMonth = YearMonth.from(LocalDate.ofEpochDay(t))
-    val first = month.atDay(1)
-    val offset = first.dayOfWeek.value - 1
-    val days = month.lengthOfMonth()
-    val rows = (offset + days + 6) / 7
 
     Column {
         if (showNav) {
@@ -66,29 +64,36 @@ fun MonthGrid(
             )
             Spacer(Modifier.height(4.dp))
         }
-        Column(Modifier.fillMaxWidth().inked(fill = Punk.Ink).padding(horizontal = 8.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().inked().padding(horizontal = 8.dp, vertical = 8.dp)) {
             Row {
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                    Text(it, style = T.caps.copy(color = Punk.LedDim), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(it, style = T.caps, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(4.dp))
-            for (r in 0 until rows) {
-                Row {
-                    for (c in 0 until 7) {
-                        val dayNum = r * 7 + c - offset + 1
-                        if (dayNum in 1..days) {
-                            val epoch = month.atDay(dayNum).toEpochDay()
-                            DayCell(
-                                dayNum = dayNum,
-                                trained = epoch in trained,
-                                isToday = epoch == t,
-                                isSelected = epoch == selectedDay,
-                                enabled = epoch <= t && canPick(epoch),
-                                modifier = Modifier.weight(1f),
-                            ) { onPick(epoch) }
-                        } else {
-                            Spacer(Modifier.weight(1f).aspectRatio(1f))
+            // Cross-fade when paging between months.
+            Crossfade(targetState = month, animationSpec = tween(180), label = "month") { m ->
+                val offset = m.atDay(1).dayOfWeek.value - 1
+                val days = m.lengthOfMonth()
+                Column {
+                    for (r in 0 until (offset + days + 6) / 7) {
+                        Row {
+                            for (c in 0 until 7) {
+                                val dayNum = r * 7 + c - offset + 1
+                                if (dayNum in 1..days) {
+                                    val epoch = m.atDay(dayNum).toEpochDay()
+                                    DayCell(
+                                        dayNum = dayNum,
+                                        trained = epoch in trained,
+                                        isToday = epoch == t,
+                                        isSelected = epoch == selectedDay,
+                                        enabled = epoch <= t && canPick(epoch),
+                                        modifier = Modifier.weight(1f),
+                                    ) { onPick(epoch) }
+                                } else {
+                                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -111,12 +116,18 @@ private fun DayCell(
         modifier
             .aspectRatio(1f)
             .padding(2.dp)
-            .alpha(if (enabled || trained) 1f else 0.4f)
-            .then(if (trained) Modifier.background(Punk.Red) else Modifier)
+            .alpha(if (enabled || trained) 1f else 0.35f)
+            .background(
+                when {
+                    trained -> Punk.Red
+                    isToday -> Punk.Yellow
+                    else -> Punk.Card
+                },
+            )
             .then(
                 when {
-                    isSelected -> Modifier.border(2.dp, Punk.White)
-                    isToday -> Modifier.border(2.dp, Punk.Yellow)
+                    isSelected -> Modifier.border(2.dp, Punk.Ink)
+                    isToday && trained -> Modifier.border(2.5.dp, Punk.Yellow)
                     else -> Modifier
                 },
             )
@@ -127,11 +138,7 @@ private fun DayCell(
             dayNum.toString(),
             style = (if (trained) T.chip else T.body).copy(
                 fontSize = 13.sp,
-                color = when {
-                    trained -> Punk.White
-                    isToday -> Punk.Yellow
-                    else -> Punk.LedDim
-                },
+                color = if (trained) Punk.White else Punk.Ink,
             ),
         )
     }

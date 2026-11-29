@@ -26,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         fun build(context: Context): AppDatabase =
+            // The file keeps its original name so existing logs survive the rename to JETS8.
             Room.databaseBuilder(context, AppDatabase::class.java, "y2fit.db")
                 .addMigrations(MIGRATION_1_2)
                 .build()

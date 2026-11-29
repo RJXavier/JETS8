@@ -104,16 +104,16 @@ fun SettingsScreen() {
 
             SectionLabel("DATA · ${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY", Modifier.padding(top = 10.dp))
             PunkCard {
-                KeyValueRow("Export workouts", onClick = { exportWorkouts.launch("y2fit_workouts_${LocalDate.now()}.csv") }) {
+                KeyValueRow("Export workouts", onClick = { exportWorkouts.launch("jets8_workouts_${LocalDate.now()}.csv") }) {
                     Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
                 }
                 Hairline()
-                KeyValueRow("Export body weight", onClick = { exportBody.launch("y2fit_bodyweight_${LocalDate.now()}.csv") }) {
+                KeyValueRow("Export body weight", onClick = { exportBody.launch("jets8_bodyweight_${LocalDate.now()}.csv") }) {
                     Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
                 }
                 Hairline()
                 KeyValueRow("Import CSV", onClick = { importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }) {
-                    Text("Y2Fit or FitNotes ›", style = T.tiny.copy(color = Punk.Faint))
+                    Text("JETS8 or FitNotes ›", style = T.tiny.copy(color = Punk.Faint))
                 }
             }
             Spacer(Modifier.height(12.dp))

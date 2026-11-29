@@ -1,5 +1,9 @@
 package com.rjxavier.y2fit.ui.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -118,17 +122,27 @@ fun Modifier.dashedBorder(width: Dp = 1.5.dp, color: Color = Punk.Ink.copy(alpha
 /** Black LED board surface. */
 fun Modifier.ledBoard(): Modifier = background(Punk.Ink).border(1.5.dp, Punk.Ink)
 
-/** A slanted red underline under the selected tab, chip or nav item. */
-fun Modifier.slantUnderline(show: Boolean, color: Color = Punk.Red): Modifier = drawBehind {
-    if (!show) return@drawBehind
+/**
+ * A slanted red underline under the selected tab, chip or nav item. [progress] (0..1) grows it
+ * out from the centre, so selection changes can animate.
+ */
+fun Modifier.slantUnderline(progress: Float, color: Color = Punk.Red): Modifier = drawBehind {
+    if (progress <= 0f) return@drawBehind
     val h = 3.dp.toPx()
     val s = 3.dp.toPx()
+    val w = size.width * progress
+    val x0 = (size.width - w) / 2
     val p = Path().apply {
-        moveTo(s, size.height - h); lineTo(size.width, size.height - h)
-        lineTo(size.width - s, size.height); lineTo(0f, size.height); close()
+        moveTo(x0 + s, size.height - h); lineTo(x0 + w, size.height - h)
+        lineTo(x0 + w - s, size.height); lineTo(x0, size.height); close()
     }
     drawPath(p, color)
 }
+
+/** Animated 0..1 progress for [slantUnderline]. */
+@Composable
+fun underlineProgress(selected: Boolean): Float =
+    animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "underline").value
 
 // ───────────────────────── small pieces
 
@@ -204,7 +218,6 @@ fun PunkCard(
     dot: Color? = null,
     dim: Boolean = false,
     dashed: Boolean = false,
-    padded: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -212,7 +225,7 @@ fun PunkCard(
         dashed -> Modifier.padding(end = 2.dp, bottom = 2.dp).dashedBorder()
         else -> Modifier.inked(fill = if (dim) Punk.PaperDim else Punk.Card, offset = if (dim) 0.dp else 2.dp)
     }
-    Column(modifier.fillMaxWidth().then(surface)) {
+    Column(modifier.fillMaxWidth().then(surface).animateContentSize(tween(180))) {
         if (title != null || trailing != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (dot != null) { Dot(dot); Spacer(Modifier.width(8.dp)) }
@@ -224,12 +237,12 @@ fun PunkCard(
             }
             if (!dashed) Hairline()
         }
-        Column(if (padded) Modifier.padding(horizontal = 10.dp, vertical = 6.dp) else Modifier) { content() }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) { content() }
     }
 }
 
 /**
- * Header band for the main tabs: halftone paper with the Y2FIT logo, the section name and
+ * Header band for the main tabs: halftone paper with the JETS8 logo, the section name and
  * a Japanese label, optional extra content (date or month navigation), and a red rule.
  */
 @Composable
@@ -255,7 +268,7 @@ fun AppHeader(section: String?, jp: String, content: (@Composable ColumnScope.()
 @Composable
 fun Logo(fontSize: Int = 15) {
     Box(Modifier.background(Punk.Ink).padding(horizontal = 6.dp)) {
-        Text("Y2FIT", style = T.display.copy(color = Punk.Screen, fontSize = fontSize.sp))
+        Text("JETS8", style = T.display.copy(color = Punk.Screen, fontSize = fontSize.sp))
     }
 }
 
@@ -336,7 +349,7 @@ fun UnderlineTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 ) {
                     Text(
                         t, style = T.chip.copy(color = if (i == selected) Punk.Ink else Punk.Faint), maxLines = 1,
-                        modifier = Modifier.slantUnderline(i == selected).padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                        modifier = Modifier.slantUnderline(underlineProgress(i == selected)).padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                     )
                 }
             }
@@ -362,7 +375,8 @@ fun PunkButton(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val o = if (pressed || !enabled) 0.dp else 2.dp
+    // The button sinks into its shadow while pressed.
+    val o by animateDpAsState(if (pressed || !enabled) 0.dp else 2.dp, tween(70), label = "press")
     val base = modifier
         .alpha(if (enabled) 1f else 0.45f)
         .padding(start = 2.dp - o, top = 2.dp - o)
@@ -407,7 +421,7 @@ fun ChipRow(options: List<String>, selected: Int, modifier: Modifier = Modifier,
                 o, style = T.chip.copy(color = if (i == selected) Punk.Ink else Punk.Faint), maxLines = 1,
                 modifier = Modifier
                     .clickable { onSelect(i) }
-                    .slantUnderline(i == selected)
+                    .slantUnderline(underlineProgress(i == selected))
                     .padding(start = 3.dp, end = 3.dp, top = 6.dp, bottom = 8.dp),
             )
         }

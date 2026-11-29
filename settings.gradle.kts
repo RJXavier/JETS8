@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Y2Fit"
+rootProject.name = "JETS8"
 include(":app")

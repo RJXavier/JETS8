@@ -22,7 +22,7 @@ import com.rjxavier.y2fit.ui.theme.T
 import kotlinx.coroutines.delay
 
 /**
- * Launch splash: the Y2FIT logo slams onto the halftone paper like a sticker,
+ * Launch splash: the JETS8 logo slams onto the halftone paper like a sticker,
  * the 筋トレ tag pops on, then everything fades. Hazard tape runs across top and bottom.
  */
 @Composable
@@ -47,7 +47,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(26.dp).hazard().border(2.5.dp, Punk.Ink))
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
@@ -58,7 +58,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                     }
                     .inked(fill = Punk.Ink, shadow = Punk.Red, offset = 6.dp)
                     .padding(horizontal = 18.dp, vertical = 4.dp),
-            ) { Text("Y2FIT", style = T.display.copy(color = Punk.Paper, fontSize = 54.sp)) }
+            ) { Text("JETS8", style = T.display.copy(color = Punk.Paper, fontSize = 54.sp)) }
             Spacer(Modifier.height(18.dp))
             Box(
                 Modifier
@@ -70,10 +70,10 @@ fun SplashScreen(onFinished: () -> Unit) {
                         rotationZ = 5f
                     }
                     .background(Punk.Yellow)
-                    .border(2.5.dp, Punk.Ink)
+                    .border(1.5.dp, Punk.Ink)
                     .padding(horizontal = 10.dp, vertical = 2.dp),
-            ) { Text("筋トレ · OFFLINE GYM LOG", style = T.jp.copy(fontSize = 15.sp)) }
+            ) { Text("筋トレ · GYM LOG", style = T.jp.copy(fontSize = 15.sp)) }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).hazard().border(2.5.dp, Punk.Ink))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
     }
 }

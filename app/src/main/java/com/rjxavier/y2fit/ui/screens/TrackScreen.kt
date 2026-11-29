@@ -1,5 +1,7 @@
 package com.rjxavier.y2fit.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,13 +44,15 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
             below = { UnderlineTabs(listOf("TRACK", "HISTORY", "GRAPH", "RECORDS"), tab) { tab = it } },
         )
         if (ex != null) {
-            when (tab) {
-                0 -> TrackTab(ex, day, allSets)
-                1 -> HistoryTab(ex, allSets)
-                2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-                    ExerciseProgressChart(ex, allSets)
+            Crossfade(targetState = tab, animationSpec = tween(160), label = "tab") { t ->
+                when (t) {
+                    0 -> TrackTab(ex, day, allSets)
+                    1 -> HistoryTab(ex, allSets)
+                    2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+                        ExerciseProgressChart(ex, allSets)
+                    }
+                    else -> RecordsTab(ex, allSets)
                 }
-                else -> RecordsTab(ex, allSets)
             }
         }
     }
