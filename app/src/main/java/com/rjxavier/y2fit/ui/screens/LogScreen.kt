@@ -54,6 +54,7 @@ fun LogScreen(
     val workoutName = workoutDay?.name.orEmpty()
     var naming by remember { mutableStateOf(false) }
     var copying by remember { mutableStateOf(false) }
+    var copyingToToday by remember { mutableStateOf(false) }
     val isToday = day >= today()
 
     Column(Modifier.fillMaxSize()) {
@@ -168,7 +169,9 @@ fun LogScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Y2KButton("+ ADD EXERCISE", onAdd, Modifier.weight(2f))
                 Spacer(Modifier.width(8.dp))
-                Y2KButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.GHOST)
+                // On a past day (e.g. opened from the calendar) the useful copy is "repeat this workout today".
+                if (isToday) Y2KButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.GHOST)
+                else Y2KButton("⧉ TO TODAY", { copyingToToday = true }, Modifier.weight(1f), BtnStyle.GHOST)
             }
         }
     }
@@ -192,6 +195,24 @@ fun LogScreen(
                     ctx.toast(if (n == 0) "NOTHING TO COPY" else "COPIED $n SETS FROM ${shortDay(from)}")
                 }
             },
+        )
+    }
+
+    if (copyingToToday) {
+        val label = workoutName.ifBlank { shortDay(day) }
+        ConfirmDialog(
+            title = "COPY TO TODAY",
+            message = "Copy ${sets.size} sets from $label into today's log?",
+            confirmText = "COPY",
+            onConfirm = {
+                copyingToToday = false
+                scope.launch {
+                    val n = app.repo.copyWorkout(day, today())
+                    ctx.toast(if (n == 0) "NOTHING TO COPY" else "COPIED $n SETS TO TODAY")
+                    if (n > 0) onDayChange(today())
+                }
+            },
+            onDismiss = { copyingToToday = false },
         )
     }
 
