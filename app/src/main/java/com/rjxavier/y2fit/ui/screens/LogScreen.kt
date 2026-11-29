@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.y2fit.data.Exercise
@@ -61,56 +62,52 @@ fun LogScreen(
     val isToday = day >= t
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar("TRAINING LOG", "筋トレ")
+        AppHeader(section = null, jp = "筋トレ") {
+            HeaderNav(
+                kicker = "${relativeDay(day)} · ${jpWeekday(day)}",
+                title = headerDay(day),
+                onPrev = { onDayChange(day - 1) },
+                onNext = { if (day < t) onDayChange(day + 1) },
+                nextEnabled = !isToday,
+                kickerColor = if (isToday) Punk.Red else Punk.Blue,
+                onTitleClick = onOpenCalendar,
+                onTitleLongClick = { onDayChange(t) },
+            )
+        }
 
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             item {
-                StationSign(
-                    kicker = "${jpWeekday(day)} · ${relativeDay(day)}",
-                    title = dayLabel(day),
-                    prevLabel = stopLabel(day - 1),
-                    nextLabel = if (isToday) "" else stopLabel(day + 1),
-                    onPrev = { onDayChange(day - 1) },
-                    onNext = { if (day < t) onDayChange(day + 1) },
-                    nextEnabled = !isToday,
-                    kickerColor = if (isToday) Punk.Red else Punk.Blue,
-                    onTitleClick = onOpenCalendar,
-                    onTitleLongClick = { onDayChange(t) },
-                )
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (workoutName.isNotBlank()) {
-                        Sticker("${workoutName.uppercase()} ✎", Punk.Yellow, tilt = -2f, style = T.head, onClick = { naming = true })
-                    } else {
-                        Sticker("✎ NAME THIS WORKOUT", Punk.Card, tilt = -1f, onClick = { naming = true })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clickable { naming = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (workoutName.isNotBlank()) {
+                            Text(workoutName.uppercase(), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Text("  ✎", style = T.tiny.copy(color = Punk.Faint))
+                        } else {
+                            Text("✎ Name this workout", style = T.label.copy(color = Punk.Faint))
+                        }
                     }
                     if (!isToday) {
-                        Spacer(Modifier.width(10.dp))
-                        Sticker("⟲ JUMP TO TODAY", Punk.Blue, tilt = 2f, onClick = { onDayChange(t) })
+                        TextAction("⟲ TODAY", { onDayChange(t) }, style = T.chip, color = Punk.Blue)
                     }
-                }
-            }
-            item {
-                val volume = sets.sumOf { it.weightKg * it.reps }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LedTile("EXERCISES", grouped.size.toString(), Modifier.weight(1f))
-                    LedTile("SETS", sets.size.toString(), Modifier.weight(1f))
-                    LedTile("VOLUME", "${compact(u.w(volume))} ${u.wUnit}", Modifier.weight(1f))
+                    if (sets.isNotEmpty()) {
+                        val volume = sets.sumOf { it.weightKg * it.reps }
+                        LedStrip("${grouped.size} EX · ${sets.size} SETS · ${compact(u.w(volume))} ${u.wUnit}", fontSize = 13)
+                    }
                 }
             }
             if (sets.isEmpty()) {
                 item {
-                    PunkCard(title = "NOTHING LOGGED YET", tape = true) {
-                        Text("Nothing logged for this day yet.", style = T.body.copy(color = Punk.Muted))
-                        Spacer(Modifier.height(12.dp))
+                    PunkCard(title = "Nothing logged yet") {
+                        Text("Add an exercise, or copy a past workout into this day.", style = T.label)
+                        Spacer(Modifier.height(10.dp))
                         PunkButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         PunkButton("⧉ COPY A WORKOUT", { copying = true }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
+                        Spacer(Modifier.height(4.dp))
                     }
                 }
             }
@@ -120,50 +117,46 @@ fun LogScreen(
                 val cat = ex?.let { catMap[it.categoryId] }
                 val type = ex?.type ?: ExerciseType.WEIGHT_REPS
                 val isCollapsed = exId in collapsed
-                val index = grouped.indexOf(entry)
                 Box(Modifier.combinedClickable(onClick = { onOpenExercise(exId) }, onLongClick = { toClear = ex })) {
                     PunkCard(
                         title = ex?.name ?: "…",
-                        tilt = if (index % 2 == 0) -0.6f else 0.5f,
-                        tape = index == 0,
-                        dim = isCollapsed,
+                        dot = cat?.let { catColor(it.id) },
+                        dashed = isCollapsed,
                         trailing = {
-                            if (cat != null) Sticker(cat.name.uppercase(), catColor(cat.id), tilt = if (index % 2 == 0) 4f else -4f)
+                            Text(
+                                if (isCollapsed) {
+                                    val top = entry.value.maxByOrNull { prKey(it, type) }
+                                    "${entry.value.size} sets" + (top?.let { " · ${formatSet(it, type, u)}" } ?: "")
+                                } else cat?.name?.uppercase().orEmpty(),
+                                style = T.tiny.copy(color = Punk.Faint), maxLines = 1,
+                            )
+                            if (isCollapsed && entry.value.any { it.id in bestIds }) { Spacer(Modifier.width(4.dp)); Star(12) }
                             Text(
                                 if (isCollapsed) "▸" else "▾",
-                                style = T.head.copy(fontSize = 18.sp),
+                                style = T.head.copy(fontSize = 15.sp),
                                 modifier = Modifier
                                     .clickable { collapsed = if (isCollapsed) collapsed - exId else collapsed + exId }
                                     .padding(start = 10.dp, end = 2.dp),
                             )
                         },
                     ) {
-                        if (isCollapsed) {
-                            val top = entry.value.maxByOrNull { prKey(it, type) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "${entry.value.size} SETS" + (top?.let { " · TOP ${formatSet(it, type, u)}" } ?: ""),
-                                    style = T.label, modifier = Modifier.weight(1f),
-                                )
-                                if (entry.value.any { it.id in bestIds }) Star()
-                            }
-                        } else {
-                            entry.value.forEach { s -> SetRow(s, type, u, isBest = s.id in bestIds) }
+                        if (!isCollapsed) {
+                            entry.value.forEachIndexed { i, s -> SetRow(s, type, u, isBest = s.id in bestIds, first = i == 0) }
                         }
                     }
                 }
             }
             if (sets.isNotEmpty()) {
-                item { Hint("TAP ▾ TO COLLAPSE · TAP A CARD TO EDIT · HOLD TO REMOVE") }
+                item { Hint("tap a card to edit · hold to remove · ▾ to fold") }
             }
         }
         if (sets.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                PunkButton("+ ADD EXERCISE", onAdd, Modifier.weight(2f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PunkButton("+ ADD EXERCISE", onAdd, Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 // On a past day (e.g. opened from the calendar) the useful copy is "repeat this workout today".
-                if (isToday) PunkButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.SECONDARY)
-                else PunkButton("⧉ TO TODAY", { copyingToToday = true }, Modifier.weight(1f), BtnStyle.SECONDARY)
+                if (isToday) PunkButton("⧉", { copying = true }, Modifier.width(52.dp), BtnStyle.SECONDARY)
+                else PunkButton("⧉ TO TODAY", { copyingToToday = true }, style = BtnStyle.SECONDARY)
             }
         }
     }
@@ -215,4 +208,10 @@ fun LogScreen(
             onDismiss = { toClear = null },
         )
     }
+}
+
+/** "SUN 29 NOV", with the year added when it isn't this year. */
+private fun headerDay(day: Long): String {
+    val label = dayLabel(day)
+    return if (java.time.LocalDate.ofEpochDay(day).year == java.time.LocalDate.now().year) label.substringBeforeLast(' ') else label
 }

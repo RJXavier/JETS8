@@ -76,14 +76,14 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 ## Design
 
-A Shibuya-punk / sticker-bomb look:
-- Cream paper with a fine halftone dot pattern behind every screen
-- Cel-shaded controls: flat fills, thick black outlines and hard offset shadows (no blur). Buttons press down into their shadow.
-- White cards that sit slightly tilted, some with a strip of tape, plus tilted stickers for categories, workout names and milestones
-- Angled, parallelogram tabs and chips, and a slanted bottom bar
-- Train-station-sign headers: the day (or month) big in the middle, red bars above and below, the neighbouring days on either side, and the weekday in Japanese
-- Black LED boards with yellow dot-matrix digits for stat tiles, number inputs, charts and the rest timer, whose progress bar fills with hazard tape
-- Hazard tape around Wipe All Logs
+A sleek Shibuya-punk look:
+- Plain cream screens, with halftone dot paper kept for the header bands under a red rule
+- Cel-shaded controls: flat fills, thin black outlines and small hard offset shadows (no blur). Buttons press down into their shadow.
+- White cards with a colour swatch for the category; sets line up in columns (weight · reps · e1RM · ★) so lists scan at a glance. Collapsed cards turn into a quiet dashed outline.
+- Text tabs, chips and the bottom bar mark the selected item with a slanted red underline
+- Header navigation for the day or month, with the weekday or month in Japanese
+- Black LED boards with yellow dot-matrix digits for number inputs, summary strips, charts, the calendar grid and the rest timer
+- Settings laid out as rows with segmented toggles, and hazard tape on Wipe All Logs
 - A sticker-slam launch splash. The Android 12+ system splash is blanked so the app opens straight into it.
 - Fonts: **Dela Gothic One** for headings, **Space Mono** for text and numbers, and **DotGothic16** for LED digits and Japanese labels. All are bundled in `res/font`, so they work offline.
 
@@ -109,8 +109,8 @@ app/src/main/java/com/rjxavier/y2fit/
 ├── timer/     RestTimer (app-wide coroutine timer)
 └── ui/
     ├── AppRoot.kt       navigation, bottom bar, rest-timer bar
-    ├── theme/           palette, fonts, slanted and blob shapes
-    ├── components/      cards, cel-shaded buttons, angled tabs, LED tiles and fields, station sign, stickers, dialogs, textures; splash
+    ├── theme/           palette and fonts
+    ├── components/      cards, cel-shaded buttons, underline tabs and chips, segmented toggles, LED steppers and strips, header bands, dialogs, textures; splash
     ├── charts/          LineChart (multi-series, tap-to-inspect), BarChart
     └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings, MonthGrid, workout dialogs
 ```

@@ -5,20 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.y2fit.R
 
@@ -29,7 +21,13 @@ import com.rjxavier.y2fit.R
 object Punk {
     // paper & ink
     val Paper = Color(0xFFEFE9DC)
-    val PaperDim = Color(0xFFF6F2E9)
+    val PaperDim = Color(0xFFF7F4EE)
+    /** Plain screen background; the halftone paper is kept for header bands. */
+    val Screen = Color(0xFFF2EEE6)
+    /** Hairline between rows inside a card. */
+    val Hair = Color(0x14111111)
+    /** Unselected bars and other quiet fills. */
+    val Quiet = Color(0xFFD3CCBF)
     val Card = Color(0xFFFFFFFF)
     val Ink = Color(0xFF111111)
     val Muted = Color(0xFF6B665C)
@@ -70,29 +68,12 @@ object T {
     val body = TextStyle(color = Punk.Ink, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 14.sp)
     val bodyBold = TextStyle(color = Punk.Ink, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     val label = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp)
+    /** Small letter-spaced caption used for section labels. */
+    val caps = TextStyle(color = Punk.Faint, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 11.sp, letterSpacing = 1.4.sp)
     val tiny = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 11.sp)
     val led = TextStyle(color = Punk.Led, fontFamily = Dot, fontSize = 24.sp, letterSpacing = 1.sp)
     val jp = TextStyle(color = Punk.Ink, fontFamily = Dot, fontSize = 13.sp)
 }
-
-/** Parallelogram used for tabs, chips and the bottom bar: the angled "slanted sign" look. */
-class SlantShape(private val slant: Dp = 6.dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val s = with(density) { slant.toPx() }.coerceAtMost(size.width / 3f)
-        return Outline.Generic(
-            Path().apply {
-                moveTo(s, 0f)
-                lineTo(size.width, 0f)
-                lineTo(size.width - s, size.height)
-                lineTo(0f, size.height)
-                close()
-            },
-        )
-    }
-}
-
-/** Uneven "marker blob" circle for trained days on the calendar. */
-val BlobShape = androidx.compose.foundation.shape.RoundedCornerShape(50, 42, 50, 36)
 
 private val CatPalette = listOf(
     Punk.Red, Punk.Blue, Punk.Pink, Punk.Yellow, Punk.Orange, Punk.Green, Punk.Violet, Punk.Ink,

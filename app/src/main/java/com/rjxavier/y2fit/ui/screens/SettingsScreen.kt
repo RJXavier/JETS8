@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -16,6 +15,7 @@ import com.rjxavier.y2fit.domain.clean
 import com.rjxavier.y2fit.domain.fmtDuration
 import com.rjxavier.y2fit.domain.parseHms
 import com.rjxavier.y2fit.ui.components.*
+import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -65,55 +65,67 @@ fun SettingsScreen() {
     val steps = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar("SYSTEM CONFIG", "設定")
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PunkCard(title = "UNITS", tape = true) {
-                ChipRow(listOf("METRIC · KG · KM", "IMPERIAL · LB · MI"), if (imperial) 1 else 0) { app.prefs.setImperial(it == 1) }
-                Spacer(Modifier.height(6.dp))
-                Text("DATA IS STORED IN METRIC AND CONVERTED FOR DISPLAY — SWITCH ANY TIME.", style = T.tiny)
-                Spacer(Modifier.height(12.dp))
-                Text("WEIGHT INCREMENT", style = T.tiny)
-                Spacer(Modifier.height(4.dp))
-                ChipRow(steps.map { it.clean() }, steps.indexOf(step).coerceAtLeast(0)) { app.prefs.setWeightStep(steps[it]) }
+        AppHeader(section = "SETTINGS", jp = "設定")
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            SectionLabel("UNITS")
+            PunkCard {
+                KeyValueRow("Units") {
+                    Segmented(listOf("KG · KM", "LB · MI"), if (imperial) 1 else 0) { app.prefs.setImperial(it == 1) }
+                }
+                Hairline()
+                KeyValueRow("Weight step") {
+                    Segmented(steps.map { it.clean() }, steps.indexOf(step).coerceAtLeast(0)) { app.prefs.setWeightStep(steps[it]) }
+                }
+                Text("Data is stored in metric and converted for display.", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(bottom = 6.dp))
             }
-            PunkCard(title = "REST TIMER") {
-                val options = REST_PRESETS.map { fmtDuration(it) } + "CUSTOM"
-                val sel = if (custom) options.lastIndex else REST_PRESETS.indexOf(rest).coerceAtLeast(0)
-                ChipRow(options, sel) { i ->
-                    if (i == options.lastIndex) custom = true
+
+            SectionLabel("REST TIMER", Modifier.padding(top = 10.dp))
+            PunkCard {
+                KeyValueRow("Length") { LedStrip(fmtDuration(rest), fontSize = 16) }
+                Segmented(
+                    REST_PRESETS.map { fmtDuration(it) } + "CUSTOM",
+                    if (custom) REST_PRESETS.size else REST_PRESETS.indexOf(rest).coerceAtLeast(0),
+                    Modifier.fillMaxWidth(),
+                ) { i ->
+                    if (i == REST_PRESETS.size) custom = true
                     else { custom = false; app.prefs.setRestSeconds(REST_PRESETS[i]) }
                 }
                 if (custom) {
                     Spacer(Modifier.height(10.dp))
                     RestStepper(rest) { app.prefs.setRestSeconds(it) }
-                    Text("−/+ STEP BY 15 S, OR TYPE ANY TIME FROM 0:05 TO 10:00.", style = T.tiny)
+                    Text("−/+ steps 15 s, or type any time from 0:05 to 10:00.", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 4.dp))
                 }
-                Spacer(Modifier.height(12.dp))
-                Text("AUTO-START AFTER SAVING A SET", style = T.tiny)
                 Spacer(Modifier.height(4.dp))
-                ChipRow(listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
+                Hairline()
+                KeyValueRow("Auto-start after a set") {
+                    Segmented(listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
+                }
             }
-            PunkCard(title = "DATA · BACKUP") {
-                Text("${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY ENTRIES", style = T.bodyBold.copy(fontSize = T.label.fontSize))
-                Spacer(Modifier.height(10.dp))
-                PunkButton("EXPORT WORKOUTS (.CSV)", { exportWorkouts.launch("y2fit_workouts_${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
-                Spacer(Modifier.height(6.dp))
-                PunkButton("EXPORT BODY WEIGHT (.CSV)", { exportBody.launch("y2fit_bodyweight_${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
-                Spacer(Modifier.height(6.dp))
-                PunkButton("IMPORT CSV", { importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
-                Spacer(Modifier.height(4.dp))
-                Text("IMPORT ACCEPTS Y2FIT EXPORTS AND FITNOTES CSV EXPORTS.", style = T.tiny)
-                Spacer(Modifier.height(12.dp))
-                PunkButton("WIPE ALL LOGS", { confirmWipe = true }, Modifier.fillMaxWidth(), BtnStyle.DANGER)
+
+            SectionLabel("DATA · ${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY", Modifier.padding(top = 10.dp))
+            PunkCard {
+                KeyValueRow("Export workouts", onClick = { exportWorkouts.launch("y2fit_workouts_${LocalDate.now()}.csv") }) {
+                    Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
+                }
+                Hairline()
+                KeyValueRow("Export body weight", onClick = { exportBody.launch("y2fit_bodyweight_${LocalDate.now()}.csv") }) {
+                    Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
+                }
+                Hairline()
+                KeyValueRow("Import CSV", onClick = { importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }) {
+                    Text("Y2Fit or FitNotes ›", style = T.tiny.copy(color = Punk.Faint))
+                }
             }
-            PunkCard(title = "ABOUT", trailing = { Logo(fontSize = 13) }) {
+            Spacer(Modifier.height(12.dp))
+            PunkButton("WIPE ALL LOGS", { confirmWipe = true }, Modifier.fillMaxWidth(), BtnStyle.DANGER)
+
+            Row(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Logo(fontSize = 12)
+                Spacer(Modifier.width(10.dp))
                 Text(
                     "Fully offline gym tracker. No account, no sign-in, no ads, no network permission. " +
-                        "Everything lives in a local database on this device — back it up with CSV export.",
-                    style = T.label,
+                        "Everything lives on this device — back it up with CSV export.",
+                    style = T.tiny.copy(color = Punk.Faint),
                 )
             }
         }
@@ -145,18 +157,16 @@ private fun RestStepper(seconds: Int, onChange: (Int) -> Unit) {
         onChange(c)
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBtn("−") { set(seconds - 15) }
-        PunkField(
-            text,
-            { v ->
-                text = v.filter { it.isDigit() || it == ':' }.take(5)
-                val s = parseHms(text)
-                if (s in REST_MIN..REST_MAX) onChange(s)
-            },
-            Modifier.weight(1f).padding(horizontal = 6.dp),
-            placeholder = "0:00", keyboardType = KeyboardType.Number, center = true, led = true, big = true,
-        )
-        IconBtn("+") { set(seconds + 15) }
-    }
+    Stepper(
+        "CUSTOM LENGTH · M:SS", text,
+        { v ->
+            text = v.filter { it.isDigit() || it == ':' }.take(5)
+            val s = parseHms(text)
+            if (s in REST_MIN..REST_MAX) onChange(s)
+        },
+        onMinus = { set(seconds - 15) },
+        onPlus = { set(seconds + 15) },
+        keyboardType = KeyboardType.Number,
+        placeholder = "0:00",
+    )
 }

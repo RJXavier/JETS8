@@ -1,6 +1,5 @@
 package com.rjxavier.y2fit.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,8 +11,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.y2fit.data.Exercise
@@ -37,8 +37,10 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
     val catName = categories.firstOrNull { it.id == ex?.categoryId }?.name ?: ""
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(title = ex?.name ?: "LOADING…", subtitle = "$catName · ${dayLabel(day)}", onBack = onBack)
-        TabStrip(listOf("TRACK", "HISTORY", "GRAPH", "RECORDS"), tab) { tab = it }
+        ScreenHeader(
+            title = ex?.name ?: "LOADING…", subtitle = "$catName · ${dayLabel(day)}", onBack = onBack,
+            below = { UnderlineTabs(listOf("TRACK", "HISTORY", "GRAPH", "RECORDS"), tab) { tab = it } },
+        )
         if (ex != null) {
             when (tab) {
                 0 -> TrackTab(ex, day, allSets)
@@ -141,37 +143,53 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val weightStepper: @Composable (Modifier) -> Unit = { m ->
+        Stepper(
+            "WEIGHT · ${u.wUnit}", weight, { weight = it.decimalInput() },
+            onMinus = { weight = ((weight.toDoubleOrNull() ?: 0.0) - step).coerceAtLeast(0.0).clean() },
+            onPlus = { weight = ((weight.toDoubleOrNull() ?: 0.0) + step).clean() },
+            modifier = m,
+        )
+    }
+    val repsStepper: @Composable (Modifier) -> Unit = { m ->
+        Stepper(
+            "REPS", reps, { reps = it.filter(Char::isDigit) },
+            onMinus = { reps = ((reps.toIntOrNull() ?: 0) - 1).coerceAtLeast(0).toString() },
+            onPlus = { reps = ((reps.toIntOrNull() ?: 0) + 1).toString() },
+            modifier = m, keyboardType = KeyboardType.Number,
+        )
+    }
+
+    LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            PunkCard(
-                title = if (editing != null) "EDIT SET" else null,
-                trailing = if (editing != null) ({ Sticker("EDITING", Punk.Yellow, tilt = 3f) }) else null,
-            ) {
-                when (ex.type) {
-                    ExerciseType.WEIGHT_REPS -> {
-                        Stepper(
-                            "WEIGHT (${u.wUnit})", weight, { weight = it.decimalInput() },
-                            onMinus = { weight = ((weight.toDoubleOrNull() ?: 0.0) - step).coerceAtLeast(0.0).clean() },
-                            onPlus = { weight = ((weight.toDoubleOrNull() ?: 0.0) + step).clean() },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        RepsStepper(reps) { reps = it }
+            Column {
+                if (editing != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+                        Sticker("EDITING", Punk.Yellow)
+                        Spacer(Modifier.width(8.dp))
+                        Text(formatSet(editing, ex.type, u), style = T.label)
                     }
-                    ExerciseType.REPS -> RepsStepper(reps) { reps = it }
-                    ExerciseType.DISTANCE_TIME -> {
+                }
+                when (ex.type) {
+                    ExerciseType.WEIGHT_REPS -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        weightStepper(Modifier.weight(1f))
+                        repsStepper(Modifier.weight(1f))
+                    }
+                    ExerciseType.REPS -> repsStepper(Modifier.fillMaxWidth())
+                    ExerciseType.DISTANCE_TIME -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Stepper(
-                            "DISTANCE (${u.dUnit})", dist, { dist = it.decimalInput() },
+                            "DISTANCE · ${u.dUnit}", dist, { dist = it.decimalInput() },
                             onMinus = { dist = ((dist.toDoubleOrNull() ?: 0.0) - 0.5).coerceAtLeast(0.0).clean() },
                             onPlus = { dist = ((dist.toDoubleOrNull() ?: 0.0) + 0.5).clean() },
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.height(8.dp))
-                        TimeInputs(mins, secs, { mins = it }, { secs = it })
+                        TimeInputs(mins, secs, { mins = it }, { secs = it }, Modifier.weight(1f))
                     }
-                    ExerciseType.TIME -> TimeInputs(mins, secs, { mins = it }, { secs = it })
+                    ExerciseType.TIME -> TimeInputs(mins, secs, { mins = it }, { secs = it }, Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(10.dp))
                 if (showNote || note.isNotBlank()) {
-                    PunkField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "NOTE (OPTIONAL)")
+                    PunkField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "note (optional)")
                     Spacer(Modifier.height(10.dp))
                 }
                 if (editing != null) {
@@ -184,50 +202,54 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
                         PunkButton("CANCEL", { stopEditing() }, Modifier.weight(1f), BtnStyle.SECONDARY)
                     }
                 } else {
-                    PunkButton("SAVE", { save() }, Modifier.fillMaxWidth())
-                }
-                if (!showNote && note.isBlank()) {
-                    Text(
-                        "+ note", style = T.label.copy(textDecoration = TextDecoration.Underline),
-                        modifier = Modifier.padding(top = 8.dp).clickable { showNote = true },
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PunkButton("SAVE SET", { save() }, Modifier.weight(1f))
+                        if (!showNote && note.isBlank()) {
+                            TextAction("+ note", { showNote = true }, style = T.label.copy(textDecoration = TextDecoration.Underline))
+                        }
+                    }
                 }
             }
         }
         item {
-            PunkCard(title = "SESSION · ${shortDay(day)}") {
-                if (todays.isEmpty()) {
-                    Text("NO SETS RECORDED YET", style = T.label.copy(color = Punk.Faint))
-                } else {
-                    todays.forEach { s ->
-                        SetRow(
-                            s, ex.type, u,
-                            isBest = s.id == bestId,
-                            selected = s.id == editingId,
-                            onClick = {
-                                if (editingId == s.id) stopEditing()
-                                else { editingId = s.id; fill(s); note = s.note; showNote = s.note.isNotBlank() }
-                            },
-                        )
+            Column {
+                SectionLabel("SESSION · ${shortDay(day)}", Modifier.padding(top = 8.dp))
+                PunkCard {
+                    if (todays.isEmpty()) {
+                        Text("No sets yet.", style = T.label, modifier = Modifier.padding(vertical = 6.dp))
+                    } else {
+                        todays.forEachIndexed { i, s ->
+                            SetRow(
+                                s, ex.type, u,
+                                isBest = s.id == bestId,
+                                first = i == 0,
+                                selected = s.id == editingId,
+                                onClick = {
+                                    if (editingId == s.id) stopEditing()
+                                    else { editingId = s.id; fill(s); note = s.note; showNote = s.note.isNotBlank() }
+                                },
+                            )
+                        }
+                        if (ex.type == ExerciseType.WEIGHT_REPS) {
+                            Hairline()
+                            val sum = summarize(todays)
+                            Text(
+                                "${compact(u.w(sum.volume))} ${u.wUnit} · ${sum.reps} reps · e1RM ${u.w(sum.best1rm).clean(1)}",
+                                style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(vertical = 6.dp),
+                            )
+                        }
                     }
-                    if (ex.type == ExerciseType.WEIGHT_REPS) {
-                        Spacer(Modifier.height(6.dp))
-                        val sum = summarize(todays)
-                        Text(
-                            "VOL ${compact(u.w(sum.volume))} ${u.wUnit} · REPS ${sum.reps} · E1RM ${u.w(sum.best1rm).clean(1)}",
-                            style = T.tiny,
-                        )
-                    }
-                    Text("TAP A SET TO EDIT", style = T.tiny)
                 }
+                if (todays.isNotEmpty()) Hint("tap a set to edit it", Modifier.padding(top = 6.dp))
             }
         }
         if (prevSets.isNotEmpty()) {
             item {
-                PunkCard(title = "PREVIOUS · ${dayLabel(prevSets.first().epochDay)}", dim = true) {
-                    prevSets.forEach { s -> SetRow(s, ex.type, u, isBest = s.id == bestId, onClick = { fill(s) }) }
-                    Spacer(Modifier.height(4.dp))
-                    Text("TAP TO LOAD VALUES INTO INPUT", style = T.tiny)
+                Column {
+                    SectionLabel("PREVIOUS · ${shortDay(prevSets.first().epochDay)}", trailing = "tap to load")
+                    PunkCard(dim = true) {
+                        prevSets.forEachIndexed { i, s -> SetRow(s, ex.type, u, isBest = s.id == bestId, first = i == 0, dim = true, onClick = { fill(s) }) }
+                    }
                 }
             }
         }
@@ -235,26 +257,18 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
 }
 
 @Composable
-private fun RepsStepper(reps: String, onChange: (String) -> Unit) {
-    Stepper(
-        "REPS", reps, { onChange(it.filter(Char::isDigit)) },
-        onMinus = { onChange(((reps.toIntOrNull() ?: 0) - 1).coerceAtLeast(0).toString()) },
-        onPlus = { onChange(((reps.toIntOrNull() ?: 0) + 1).toString()) },
-        keyboardType = KeyboardType.Number,
-    )
-}
-
-@Composable
-private fun TimeInputs(mins: String, secs: String, onMins: (String) -> Unit, onSecs: (String) -> Unit) {
-    Text("TIME (MIN : SEC)", style = T.tiny)
-    Spacer(Modifier.height(3.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PunkField(mins, { onMins(it.filter(Char::isDigit).take(4)) }, Modifier.weight(1f), "MM", KeyboardType.Number, center = true, led = true, big = true)
-        Text("  :  ", style = T.display)
-        PunkField(
-            secs, { v -> onSecs(v.filter(Char::isDigit).take(2).let { if ((it.toIntOrNull() ?: 0) > 59) "59" else it }) },
-            Modifier.weight(1f), "SS", KeyboardType.Number, center = true, led = true, big = true,
-        )
+private fun TimeInputs(mins: String, secs: String, onMins: (String) -> Unit, onSecs: (String) -> Unit, modifier: Modifier) {
+    Column(modifier) {
+        Text("TIME · MIN : SEC", style = T.caps)
+        Spacer(Modifier.height(3.dp))
+        Row(Modifier.fillMaxWidth().inked(fill = Punk.Ink), verticalAlignment = Alignment.CenterVertically) {
+            PunkField(mins, { onMins(it.filter(Char::isDigit).take(4)) }, Modifier.weight(1f), "MM", KeyboardType.Number, center = true, led = true, big = true)
+            Text(":", style = T.led.copy(fontSize = 24.sp))
+            PunkField(
+                secs, { v -> onSecs(v.filter(Char::isDigit).take(2).let { if ((it.toIntOrNull() ?: 0) > 59) "59" else it }) },
+                Modifier.weight(1f), "SS", KeyboardType.Number, center = true, led = true, big = true,
+            )
+        }
     }
 }
 
@@ -269,22 +283,23 @@ private fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
         EmptyState("NO HISTORY", "Log a set to start building history.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(byDay, key = { it.key }) { entry ->
-            PunkCard(title = dayLabel(entry.key)) {
-                entry.value.forEach { s -> SetRow(s, ex.type, u, isBest = s.id == bestId) }
+            Column {
                 val sum = summarize(entry.value)
-                Spacer(Modifier.height(4.dp))
-                val line = when (ex.type) {
-                    ExerciseType.WEIGHT_REPS -> "VOL ${compact(u.w(sum.volume))} ${u.wUnit} · E1RM ${u.w(sum.best1rm).clean(1)} ${u.wUnit}"
-                    ExerciseType.REPS -> "TOTAL REPS ${sum.reps}"
-                    ExerciseType.DISTANCE_TIME -> "TOTAL ${u.d(sum.distance).clean(2)} ${u.dUnit} · ${fmtDuration(sum.duration)}"
-                    ExerciseType.TIME -> "TOTAL ${fmtDuration(sum.duration)}"
+                val totals = when (ex.type) {
+                    ExerciseType.WEIGHT_REPS -> "${compact(u.w(sum.volume))} ${u.wUnit} · e1RM ${u.w(sum.best1rm).clean(1)}"
+                    ExerciseType.REPS -> "${sum.reps} reps"
+                    ExerciseType.DISTANCE_TIME -> "${u.d(sum.distance).clean(2)} ${u.dUnit} · ${fmtDuration(sum.duration)}"
+                    ExerciseType.TIME -> fmtDuration(sum.duration)
                 }
-                Text(line, style = T.tiny)
+                SectionLabel(dayLabel(entry.key), trailing = totals, color = Punk.Ink)
+                PunkCard {
+                    entry.value.forEachIndexed { i, s -> SetRow(s, ex.type, u, isBest = s.id == bestId, first = i == 0) }
+                }
             }
         }
-        item { Hint("★ = YOUR ALL-TIME BEST SET") }
+        item { Hint("★ all-time best set", Modifier.padding(vertical = 8.dp)) }
     }
 }
 
@@ -300,93 +315,91 @@ private fun RecordsTab(ex: Exercise, allSets: List<WorkoutSet>) {
     val sum = remember(allSets) { summarize(allSets) }
     val byDay = remember(allSets) { allSets.groupBy { it.epochDay } }
 
-    LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            PunkCard(title = "PERSONAL BESTS", tape = true) {
-                when (ex.type) {
-                    ExerciseType.WEIGHT_REPS -> {
-                        allSets.maxByOrNull { e1rm(it.weightKg, it.reps) }?.let {
-                            RecordLine("EST. 1RM", "${u.w(e1rm(it.weightKg, it.reps)).clean(1)} ${u.wUnit}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}")
-                        }
-                        allSets.filter { it.reps > 0 }.maxByOrNull { it.weightKg }?.let {
-                            RecordLine("MAX WEIGHT", "${u.w(it.weightKg).clean()} ${u.wUnit}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}")
-                        }
-                        allSets.maxByOrNull { it.reps }?.let {
-                            RecordLine("MAX REPS", "${it.reps}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}")
-                        }
-                        byDay.maxByOrNull { e -> e.value.sumOf { it.weightKg * it.reps } }?.let { e ->
-                            RecordLine("BEST SESSION VOLUME", "${compact(u.w(e.value.sumOf { it.weightKg * it.reps }))} ${u.wUnit}", "${e.value.size} SETS · ${shortDay(e.key)}")
-                        }
-                    }
-                    ExerciseType.REPS -> {
-                        allSets.maxByOrNull { it.reps }?.let { RecordLine("MAX REPS (SET)", "${it.reps}", shortDay(it.epochDay)) }
-                        byDay.maxByOrNull { e -> e.value.sumOf { it.reps } }?.let { e ->
-                            RecordLine("MOST REPS (SESSION)", "${e.value.sumOf { it.reps }}", shortDay(e.key))
-                        }
-                    }
-                    ExerciseType.DISTANCE_TIME -> {
-                        allSets.maxByOrNull { it.distanceKm }?.let { RecordLine("LONGEST DISTANCE", "${u.d(it.distanceKm).clean(2)} ${u.dUnit}", shortDay(it.epochDay)) }
-                        allSets.maxByOrNull { it.durationSec }?.let { RecordLine("LONGEST TIME", fmtDuration(it.durationSec), shortDay(it.epochDay)) }
-                        allSets.filter { it.distanceKm > 0 && it.durationSec > 0 }.minByOrNull { it.durationSec / it.distanceKm }?.let {
-                            RecordLine("BEST PACE", fmtDuration(u.pace(it.durationSec / it.distanceKm).toInt()) + "/" + u.dUnit, "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}")
-                        }
-                    }
-                    ExerciseType.TIME -> {
-                        allSets.maxByOrNull { it.durationSec }?.let { RecordLine("LONGEST", fmtDuration(it.durationSec), shortDay(it.epochDay)) }
+    // Each best: label, value, detail.
+    val bests = buildList {
+        when (ex.type) {
+            ExerciseType.WEIGHT_REPS -> {
+                allSets.maxByOrNull { e1rm(it.weightKg, it.reps) }?.let {
+                    add(Triple("EST. 1RM", "${u.w(e1rm(it.weightKg, it.reps)).clean(1)} ${u.wUnit}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}"))
+                }
+                allSets.filter { it.reps > 0 }.maxByOrNull { it.weightKg }?.let {
+                    add(Triple("MAX WEIGHT", "${u.w(it.weightKg).clean()} ${u.wUnit}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}"))
+                }
+                allSets.maxByOrNull { it.reps }?.let {
+                    add(Triple("MAX REPS", "${it.reps}", "${formatSet(it, ex.type, u)} · ${shortDay(it.epochDay)}"))
+                }
+                byDay.maxByOrNull { e -> e.value.sumOf { it.weightKg * it.reps } }?.let { e ->
+                    add(Triple("BEST SESSION", "${compact(u.w(e.value.sumOf { it.weightKg * it.reps }))} ${u.wUnit}", "${e.value.size} sets · ${shortDay(e.key)}"))
+                }
+            }
+            ExerciseType.REPS -> {
+                allSets.maxByOrNull { it.reps }?.let { add(Triple("MAX REPS (SET)", "${it.reps}", shortDay(it.epochDay))) }
+                byDay.maxByOrNull { e -> e.value.sumOf { it.reps } }?.let { e ->
+                    add(Triple("MOST REPS (SESSION)", "${e.value.sumOf { it.reps }}", shortDay(e.key)))
+                }
+            }
+            ExerciseType.DISTANCE_TIME -> {
+                allSets.maxByOrNull { it.distanceKm }?.let { add(Triple("LONGEST DISTANCE", "${u.d(it.distanceKm).clean(2)} ${u.dUnit}", shortDay(it.epochDay))) }
+                allSets.maxByOrNull { it.durationSec }?.let { add(Triple("LONGEST TIME", fmtDuration(it.durationSec), shortDay(it.epochDay))) }
+                allSets.filter { it.distanceKm > 0 && it.durationSec > 0 }.minByOrNull { it.durationSec / it.distanceKm }?.let {
+                    add(Triple("BEST PACE", fmtDuration(u.pace(it.durationSec / it.distanceKm).toInt()) + "/" + u.dUnit, shortDay(it.epochDay)))
+                }
+            }
+            ExerciseType.TIME -> {
+                allSets.maxByOrNull { it.durationSec }?.let { add(Triple("LONGEST", fmtDuration(it.durationSec), shortDay(it.epochDay))) }
+            }
+        }
+    }
+
+    LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(bests.chunked(2)) { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (label, value, detail) ->
+                    Column(Modifier.weight(1f).inked().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Text(label, style = T.caps)
+                        Text(value, style = T.display.copy(fontSize = 20.sp), maxLines = 1)
+                        Text(detail, style = T.tiny.copy(color = Punk.Faint), maxLines = 1)
                     }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         if (ex.type == ExerciseType.WEIGHT_REPS) {
             item {
-                PunkCard(title = "REP MAXES") {
-                    repMaxes(allSets).forEach { (n, s) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${n}RM", style = T.title.copy(color = Punk.Red), modifier = Modifier.width(52.dp))
-                            Text(s?.let { "${u.w(it.weightKg).clean()} ${u.wUnit}" } ?: "—", style = T.bodyBold, modifier = Modifier.weight(1f))
-                            Text(s?.let { "× ${it.reps} · ${shortDay(it.epochDay)}" } ?: "", style = T.tiny)
+                Column {
+                    SectionLabel("REP MAXES · ${u.wUnit}", Modifier.padding(top = 4.dp))
+                    PunkCard {
+                        repMaxes(allSets).chunked(6).forEachIndexed { row, chunk ->
+                            if (row > 0) Hairline()
+                            Row(Modifier.padding(vertical = 6.dp)) {
+                                chunk.forEach { (n, s) ->
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("$n", style = T.tiny.copy(color = Punk.Faint))
+                                        Text(s?.let { u.w(it.weightKg).clean(1) } ?: "—", style = T.bodyBold.copy(fontSize = 13.sp, color = if (s == null) Punk.Faint else Punk.Ink), textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
                         }
-                        DashLine()
                     }
                 }
             }
         }
         item {
-            PunkCard(title = "LIFETIME TOTALS") {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LedTile("SESSIONS", sum.sessions.toString(), Modifier.weight(1f))
-                    LedTile("SETS", sum.sets.toString(), Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column {
+                SectionLabel("LIFETIME", Modifier.padding(top = 4.dp))
+                val parts = buildList {
+                    add("${sum.sessions} sessions")
+                    add("${sum.sets} sets")
                     when (ex.type) {
-                        ExerciseType.WEIGHT_REPS -> {
-                            LedTile("REPS", sum.reps.toString(), Modifier.weight(1f))
-                            LedTile("VOLUME", "${compact(u.w(sum.volume))} ${u.wUnit}", Modifier.weight(1f))
-                        }
-                        ExerciseType.REPS -> LedTile("REPS", sum.reps.toString(), Modifier.weight(1f))
-                        ExerciseType.DISTANCE_TIME -> {
-                            LedTile("DISTANCE", "${u.d(sum.distance).clean(1)} ${u.dUnit}", Modifier.weight(1f))
-                            LedTile("TIME", fmtDuration(sum.duration), Modifier.weight(1f))
-                        }
-                        ExerciseType.TIME -> LedTile("TIME", fmtDuration(sum.duration), Modifier.weight(1f))
+                        ExerciseType.WEIGHT_REPS -> { add("${sum.reps} reps"); add("${compact(u.w(sum.volume))} ${u.wUnit}") }
+                        ExerciseType.REPS -> add("${sum.reps} reps")
+                        ExerciseType.DISTANCE_TIME -> { add("${u.d(sum.distance).clean(1)} ${u.dUnit}"); add(fmtDuration(sum.duration)) }
+                        ExerciseType.TIME -> add(fmtDuration(sum.duration))
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text("FIRST LOGGED ${dayLabel(allSets.first().epochDay)}", style = T.tiny)
+                LedStrip(parts.joinToString(" · "), Modifier.fillMaxWidth(), fontSize = 14)
+                Text("first logged ${dayLabel(allSets.first().epochDay)}", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
-}
-
-@Composable
-private fun RecordLine(label: String, value: String, detail: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = T.bodyBold.copy(fontSize = 13.sp))
-            Text(detail, style = T.tiny)
-        }
-        Text(value, style = T.head.copy(color = Punk.Red))
-    }
-    DashLine()
 }

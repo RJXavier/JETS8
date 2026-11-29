@@ -25,10 +25,8 @@ import com.rjxavier.y2fit.domain.fmtDuration
 import com.rjxavier.y2fit.domain.today
 import com.rjxavier.y2fit.timer.RestTimer
 import com.rjxavier.y2fit.ui.components.InkLine
-import com.rjxavier.y2fit.ui.components.SlantTab
+import com.rjxavier.y2fit.ui.components.slantUnderline
 import com.rjxavier.y2fit.ui.components.SplashScreen
-import com.rjxavier.y2fit.ui.components.halftone
-import com.rjxavier.y2fit.ui.components.hazard
 import com.rjxavier.y2fit.ui.screens.*
 import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
@@ -56,7 +54,7 @@ fun AppRoot() {
     fun goTab(t: Tab) = nav.navigateTab(t.route)
 
     CompositionLocalProvider(LocalUnits provides units) {
-        Box(Modifier.fillMaxSize().halftone()) {
+        Box(Modifier.fillMaxSize().background(Punk.Screen)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
                     NavHost(navController = nav, startDestination = Tab.LOG.route) {
@@ -121,21 +119,15 @@ private fun NavHostController.navigateTab(route: String) {
 
 @Composable
 private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Punk.Paper)) {
+    Column(Modifier.fillMaxWidth().background(Punk.Screen)) {
         InkLine()
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.forEach { t ->
                 val sel = route == t.route
-                if (sel) {
-                    SlantTab(t.label, true, { onSelect(t) })
-                } else {
+                Box(Modifier.weight(1f).clickable { onSelect(t) }.padding(top = 12.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        t.label, style = T.chip.copy(fontSize = 12.sp),
-                        modifier = Modifier.clickable { onSelect(t) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                        t.label, style = T.chip.copy(fontSize = 12.sp, color = if (sel) Punk.Ink else Punk.Faint),
+                        modifier = Modifier.slantUnderline(sel).padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -143,7 +135,7 @@ private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
     }
 }
 
-/** LED rest board: dot-matrix countdown, ±15s and skip, and a hazard-tape progress bar. */
+/** Slim LED rest bar: dot-matrix countdown, ±15s and skip, with a thin yellow progress line. */
 @Composable
 private fun RestTimerBar() {
     val remaining by RestTimer.remaining.collectAsState()
@@ -151,11 +143,11 @@ private fun RestTimerBar() {
     val ctx = LocalContext.current
     val r = remaining ?: return
     val urgent = r <= 5
-    Column(Modifier.fillMaxWidth().background(Punk.Ink).padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("● REST", style = T.tiny.copy(color = Punk.Red, fontSize = 12.sp))
+    Column(Modifier.fillMaxWidth().background(Punk.Ink)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("● REST", style = T.caps.copy(color = Punk.Red))
             Spacer(Modifier.width(12.dp))
-            Text(fmtDuration(r), style = T.led.copy(fontSize = 30.sp, letterSpacing = 3.sp, color = if (urgent) Punk.LedRed else Punk.Led))
+            Text(fmtDuration(r), style = T.led.copy(fontSize = 26.sp, letterSpacing = 3.sp, color = if (urgent) Punk.LedRed else Punk.Led))
             Spacer(Modifier.weight(1f))
             TimerBtn("−15") { RestTimer.add(ctx, -15) }
             Spacer(Modifier.width(6.dp))
@@ -163,15 +155,7 @@ private fun RestTimerBar() {
             Spacer(Modifier.width(6.dp))
             TimerBtn("SKIP", red = true) { RestTimer.stop() }
         }
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).border(1.5.dp, Punk.Led)) {
-            Box(
-                Modifier
-                    .fillMaxWidth((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .hazard(stripe = 5.dp),
-            )
-        }
+        Box(Modifier.fillMaxWidth((r.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)).height(3.dp).background(Punk.Led))
     }
 }
 
@@ -179,8 +163,8 @@ private fun RestTimerBar() {
 private fun TimerBtn(text: String, red: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
-            .then(if (red) Modifier.background(Punk.Red) else Modifier.border(1.5.dp, Punk.Led))
+            .then(if (red) Modifier.background(Punk.Red) else Modifier.border(1.dp, Punk.Led.copy(alpha = 0.55f)))
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) { Text(text, style = T.chip.copy(color = if (red) Punk.White else Punk.Led)) }
 }

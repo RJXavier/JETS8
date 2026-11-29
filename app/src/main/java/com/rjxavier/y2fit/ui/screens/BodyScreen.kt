@@ -32,6 +32,7 @@ fun BodyScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val entries by app.repo.bodyWeights.collectAsState(initial = emptyList())
+    val heightCm by app.prefs.heightCm.collectAsState()
 
     var day by rememberSaveable { mutableLongStateOf(today()) }
     var input by rememberSaveable { mutableStateOf("") }
@@ -49,98 +50,118 @@ fun BodyScreen() {
     val t = today()
     val shown = remember(entries, range) { entries.filter { range.includes(it.epochDay, t) } }
     val history = remember(entries) { entries.reversed() }
+    val latest = entries.lastOrNull()
+    val bmiValue = latest?.let { bmi(it.weightKg, heightCm) }
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar("BODY METRICS", "体重")
-        LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                PunkCard(title = "LOG BODY WEIGHT", tape = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBtn("‹") { day -= 1 }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(relativeDay(day), style = T.tiny.copy(color = Punk.Red))
-                            Text(dayLabel(day), style = T.title, textAlign = TextAlign.Center)
-                        }
-                        IconBtn("›", enabled = day < t) { day += 1 }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Stepper(
-                        "WEIGHT (${u.wUnit})", input, { input = it.decimalInput() },
-                        onMinus = { input = ((input.toDoubleOrNull() ?: 0.0) - 0.1).coerceAtLeast(0.0).clean(1) },
-                        onPlus = { input = ((input.toDoubleOrNull() ?: 0.0) + 0.1).clean(1) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    PunkButton("SAVE ENTRY", {
-                        val v = input.toDoubleOrNull()
-                        if (v == null || v <= 0) ctx.toast("ENTER A WEIGHT")
-                        else scope.launch {
-                            app.repo.saveBodyWeight(day, u.toKg(v))
-                            ctx.toast("SAVED ${v.clean(1)} ${u.wUnit}")
-                        }
-                    }, Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(4.dp))
-                    Text("ONE ENTRY PER DAY — SAVING AGAIN OVERWRITES", style = T.tiny)
-                }
-            }
-
-            if (entries.isNotEmpty()) {
+        AppHeader(section = "BODY", jp = "体重")
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (latest != null) {
                 item {
-                    val latest = entries.last()
                     val base = entries.lastOrNull { it.epochDay <= t - 30 } ?: entries.first()
                     val change = u.w(latest.weightKg) - u.w(base.weightKg)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LedTile("CURRENT", u.w(latest.weightKg).clean(1), Modifier.weight(1f), sub = u.wUnit.uppercase())
-                        LedTile("30D Δ", signed(change), Modifier.weight(1f), sub = u.wUnit.uppercase())
-                        LedTile("LOW", u.w(entries.minOf { it.weightKg }).clean(1), Modifier.weight(1f), sub = u.wUnit.uppercase())
-                        LedTile("HIGH", u.w(entries.maxOf { it.weightKg }).clean(1), Modifier.weight(1f), sub = u.wUnit.uppercase())
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Column(Modifier.weight(1f)) {
+                                Text("CURRENT · ${shortDay(latest.epochDay)}", style = T.caps)
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(u.w(latest.weightKg).clean(1), style = T.display.copy(fontSize = 38.sp))
+                                    Text(" ${u.wUnit}", style = T.label, modifier = Modifier.padding(bottom = 8.dp))
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("30 DAYS", style = T.caps)
+                                Text(signed(change), style = T.head.copy(color = if (change < 0) Punk.Red else Punk.Ink))
+                            }
+                        }
+                        Text(
+                            "low ${u.w(entries.minOf { it.weightKg }).clean(1)} · high ${u.w(entries.maxOf { it.weightKg }).clean(1)}" +
+                                (bmiValue?.let { " · BMI ${it.clean(1)}" } ?: ""),
+                            style = T.tiny.copy(color = Punk.Muted),
+                        )
                     }
                 }
-            }
-            item { BmiCard(latestKg = entries.lastOrNull()?.weightKg) }
-
-            if (entries.isNotEmpty()) {
                 item {
-                    PunkCard(title = "TREND") {
-                        ChipRow(Range.entries.map { it.label }, range.ordinal, red = true) { range = Range.entries[it] }
-                        Spacer(Modifier.height(12.dp))
+                    PunkCard(title = "TREND", trailing = {
+                        Box(Modifier.width(180.dp)) { ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] } }
+                    }) {
+                        Spacer(Modifier.height(4.dp))
                         LineChart(
                             series = listOf(ChartSeries(shown.map { it.epochDay.toDouble() to it.weightKg }, Punk.Led, "BODY WEIGHT")),
                             xLabel = { shortDay(it.toLong()) },
                             yLabel = { u.w(it).clean(1) },
                             readout = { _, p -> "${shortDay(p.first.toLong())} · ${u.w(p.second).clean(1)} ${u.wUnit}" },
+                            height = 160.dp,
                         )
                         if (shown.size >= 2) {
-                            Spacer(Modifier.height(8.dp))
                             val diff = u.w(shown.last().weightKg) - u.w(shown.first().weightKg)
-                            Text("CHANGE OVER RANGE: ${signed(diff)} ${u.wUnit}", style = T.label)
+                            Text("change over ${range.long.lowercase()}: ${signed(diff)} ${u.wUnit}", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(vertical = 6.dp))
                         }
                     }
                 }
+            }
+            item { BmiCard(latest?.weightKg, heightCm) }
+            if (entries.isNotEmpty()) {
                 item {
-                    PunkCard(title = "HISTORY · ${entries.size} ENTRIES") {
-                        history.forEachIndexed { i, e ->
-                            val prev = history.getOrNull(i + 1)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(dayLabel(e.epochDay), style = T.label, modifier = Modifier.weight(1f))
-                                Text("${u.w(e.weightKg).clean(1)} ${u.wUnit}", style = T.bodyBold)
+                    Column {
+                        SectionLabel("HISTORY · ${entries.size} entries")
+                        PunkCard {
+                            history.forEachIndexed { i, e ->
+                                if (i > 0) Hairline()
+                                val prev = history.getOrNull(i + 1)
                                 val d = prev?.let { u.w(e.weightKg) - u.w(it.weightKg) }
-                                Text(
-                                    d?.let { signed(it) } ?: "",
-                                    style = T.tiny.copy(color = if (d != null && d < 0) Punk.Red else Punk.Muted),
-                                    modifier = Modifier.width(52.dp), textAlign = TextAlign.End,
-                                )
-                                Text(
-                                    "  ✕", style = T.head.copy(color = Punk.Red, fontSize = 14.sp),
-                                    modifier = Modifier.clickable { toDelete = e }.padding(4.dp),
-                                )
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(dayLabel(e.epochDay), style = T.tiny, modifier = Modifier.weight(1f))
+                                    Text("${u.w(e.weightKg).clean(1)} ${u.wUnit}", style = T.bodyBold)
+                                    Text(
+                                        d?.let { signed(it) } ?: "",
+                                        style = T.tiny.copy(color = if (d != null && d < 0) Punk.Red else Punk.Faint),
+                                        modifier = Modifier.width(50.dp), textAlign = TextAlign.End,
+                                    )
+                                    Text(
+                                        "✕", style = T.chip.copy(color = Punk.Faint),
+                                        modifier = Modifier.clickable { toDelete = e }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
+                                    )
+                                }
                             }
-                            DashLine()
                         }
                     }
                 }
             } else {
-                item { EmptyState("NO ENTRIES", "Log your body weight to see a trend line.") }
+                item { EmptyState("NO ENTRIES", "Log your body weight below to see a trend line.") }
             }
+        }
+
+        // Entry bar pinned at the bottom, where your thumb is.
+        Column(Modifier.fillMaxWidth().background(Punk.Screen)) {
+            InkLine()
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextAction("‹", { day -= 1 }, style = T.head, color = Punk.Ink)
+                Text("${relativeDay(day)} · ${shortDay(day)}", style = T.caps.copy(color = Punk.Ink), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                TextAction("›", { if (day < t) day += 1 }, style = T.head, color = if (day < t) Punk.Ink else Punk.Quiet)
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Stepper(
+                    "", input, { input = it.decimalInput() },
+                    onMinus = { input = ((input.toDoubleOrNull() ?: 0.0) - 0.1).coerceAtLeast(0.0).clean(1) },
+                    onPlus = { input = ((input.toDoubleOrNull() ?: 0.0) + 0.1).clean(1) },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                PunkButton("SAVE", {
+                    val v = input.toDoubleOrNull()
+                    if (v == null || v <= 0) ctx.toast("ENTER A WEIGHT")
+                    else scope.launch {
+                        app.repo.saveBodyWeight(day, u.toKg(v))
+                        ctx.toast("SAVED ${v.clean(1)} ${u.wUnit}")
+                    }
+                }, Modifier.width(92.dp))
+            }
+            Text("one entry per day — saving again overwrites", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), textAlign = TextAlign.Center)
         }
     }
 
@@ -155,15 +176,15 @@ fun BodyScreen() {
 }
 
 /**
- * BMI from the latest logged weight and a saved height. Height is stored in cm and shown in
- * inches when imperial units are on.
+ * BMI from the latest logged weight and a saved height (stored in cm, shown in inches for
+ * imperial). Tap the header to edit the height; it opens automatically when none is set.
  */
 @Composable
-private fun BmiCard(latestKg: Double?) {
+private fun BmiCard(latestKg: Double?, heightCm: Double) {
     val app = rememberApp()
     val u = LocalUnits.current
-    val heightCm by app.prefs.heightCm.collectAsState()
     fun shown(cm: Double) = if (cm <= 0) "" else if (u.imperial) (cm / CM_PER_IN).clean(1) else cm.clean(1)
+    var editing by rememberSaveable { mutableStateOf(false) }
     var text by remember(u.imperial) { mutableStateOf(shown(heightCm)) }
 
     fun commit(v: String) {
@@ -174,62 +195,55 @@ private fun BmiCard(latestKg: Double?) {
     }
 
     val value = latestKg?.let { bmi(it, heightCm) }
+    val heightLabel = if (heightCm <= 0) "set height" else if (u.imperial) "${(heightCm / CM_PER_IN).clean(1)} in" else "${heightCm.clean(0)} cm"
 
-    PunkCard(title = "BMI", trailing = { Text("USES YOUR LATEST WEIGHT", style = T.tiny) }) {
-        Stepper(
-            if (u.imperial) "HEIGHT (IN)" else "HEIGHT (CM)", text, { commit(it.decimalInput()) },
-            onMinus = { commit(((text.toDoubleOrNull() ?: 0.0) - 1).coerceAtLeast(0.0).clean(1)) },
-            onPlus = { commit(((text.toDoubleOrNull() ?: if (u.imperial) 66.0 else 170.0) + 1).clean(1)) },
-        )
-        Spacer(Modifier.height(12.dp))
+    PunkCard(title = "BMI", trailing = {
+        TextAction("$heightLabel ✎", { editing = !editing }, style = T.tiny)
+    }) {
+        if (editing || heightCm <= 0) {
+            Stepper(
+                if (u.imperial) "HEIGHT · IN" else "HEIGHT · CM", text, { commit(it.decimalInput()) },
+                onMinus = { commit(((text.toDoubleOrNull() ?: 0.0) - 1).coerceAtLeast(0.0).clean(1)) },
+                onPlus = { commit(((text.toDoubleOrNull() ?: if (u.imperial) 66.0 else 170.0) + 1).clean(1)) },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         when {
-            latestKg == null -> Text("LOG A BODY WEIGHT TO SEE YOUR BMI.", style = T.label)
-            value == null -> Text("ENTER YOUR HEIGHT TO SEE YOUR BMI.", style = T.label)
+            latestKg == null -> Text("Log a body weight to see your BMI.", style = T.label, modifier = Modifier.padding(vertical = 4.dp))
+            value == null -> Text("Enter your height to see your BMI.", style = T.label, modifier = Modifier.padding(vertical = 4.dp))
             else -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.inked(fill = Punk.Ink, shadow = Punk.Red).padding(horizontal = 12.dp)) {
-                        Text(value.clean(1), style = T.led.copy(fontSize = 32.sp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    val cat = bmiCategory(value)
-                    val c = when (cat) {
-                        "UNDERWEIGHT" -> Punk.Blue
-                        "HEALTHY" -> Punk.Yellow
-                        "OVERWEIGHT" -> Punk.Orange
-                        else -> Punk.Red
-                    }
-                    Sticker(cat, c, tilt = -4f, style = T.title)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(value.clean(1), style = T.display.copy(fontSize = 22.sp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(bmiCategory(value).lowercase(), style = T.label, modifier = Modifier.padding(bottom = 3.dp))
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
                 BmiScale(value)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("BMI is a rough guide; it doesn't account for muscle.", style = T.tiny)
+        Text("A rough guide; it doesn't account for muscle.", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
     }
 }
 
-/** Four-band BMI scale (10–40) with a marker at [value]. */
+/** Slim four-band BMI scale (10–40) with a marker at [value]. */
 @Composable
 private fun BmiScale(value: Double) {
-    val lo = 10.0
-    val hi = 40.0
-    val frac = ((value - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
-    Box(Modifier.fillMaxWidth().height(24.dp)) {
-        Row(Modifier.fillMaxWidth().height(14.dp).align(Alignment.Center).border(2.dp, Punk.Ink)) {
+    val frac = ((value - 10.0) / 30.0).coerceIn(0.0, 1.0).toFloat()
+    Box(Modifier.fillMaxWidth().height(18.dp)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).align(Alignment.Center).border(1.5.dp, Punk.Ink)) {
             Box(Modifier.weight(8.5f).fillMaxHeight().background(Punk.Blue))
             Box(Modifier.weight(6.5f).fillMaxHeight().background(Punk.Yellow))
             Box(Modifier.weight(5f).fillMaxHeight().background(Punk.Orange))
             Box(Modifier.weight(10f).fillMaxHeight().background(Punk.Red))
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            Box(Modifier.offset(x = maxWidth * frac - 2.dp).width(4.dp).fillMaxHeight().background(Punk.Ink))
+            Box(Modifier.offset(x = maxWidth * frac - 1.5.dp).width(3.dp).fillMaxHeight().background(Punk.Ink))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-        Text("<18.5", style = T.tiny, modifier = Modifier.weight(8.5f))
-        Text("18.5–25", style = T.tiny, modifier = Modifier.weight(6.5f))
-        Text("25–30", style = T.tiny, modifier = Modifier.weight(5f))
-        Text("30+", style = T.tiny, modifier = Modifier.weight(10f))
+    Row(Modifier.fillMaxWidth()) {
+        Text("under", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.weight(8.5f))
+        Text("18.5", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.weight(6.5f))
+        Text("25", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.weight(5f))
+        Text("30+", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.weight(10f))
     }
 }

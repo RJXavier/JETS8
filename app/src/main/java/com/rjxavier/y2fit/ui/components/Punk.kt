@@ -1,6 +1,5 @@
 package com.rjxavier.y2fit.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
@@ -39,6 +37,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.rjxavier.y2fit.ui.theme.Punk
-import com.rjxavier.y2fit.ui.theme.SlantShape
 import com.rjxavier.y2fit.ui.theme.T
 import com.rjxavier.y2fit.ui.theme.onColor
 import kotlin.math.roundToInt
@@ -59,7 +57,7 @@ import kotlin.math.roundToInt
 // ───────────────────────── textures
 
 /** Cream paper with a fine halftone dot pattern. Drawn as one tiled shader, so it's cheap. */
-fun Modifier.halftone(paper: Color = Punk.Paper, dot: Color = Punk.Ink.copy(alpha = 0.13f), spacing: Dp = 7.dp): Modifier =
+fun Modifier.halftone(paper: Color = Punk.Paper, dot: Color = Punk.Ink.copy(alpha = 0.10f), spacing: Dp = 6.dp): Modifier =
     drawWithCache {
         val n = spacing.toPx().roundToInt().coerceAtLeast(3)
         val tile = ImageBitmap(n, n)
@@ -74,7 +72,7 @@ fun Modifier.halftone(paper: Color = Punk.Paper, dot: Color = Punk.Ink.copy(alph
     }
 
 /** Diagonal yellow/black hazard tape. */
-fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Ink, stripe: Dp = 8.dp): Modifier = drawBehind {
+fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Ink, stripe: Dp = 7.dp): Modifier = drawBehind {
     drawRect(a)
     val s = stripe.toPx()
     val h = size.height
@@ -91,14 +89,14 @@ fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Ink, stripe: Dp = 8.
 }
 
 /**
- * Cel-shaded surface: flat fill, thick ink outline and a hard offset shadow (no blur).
+ * Cel-shaded surface: flat fill, ink outline and a small hard offset shadow (no blur).
  * Reserves [offset] of space on the end/bottom so the shadow never gets clipped.
  */
 fun Modifier.inked(
     fill: Color = Punk.Card,
     shadow: Color = Punk.Ink,
-    offset: Dp = 3.dp,
-    border: Dp = 2.5.dp,
+    offset: Dp = 2.dp,
+    border: Dp = 1.5.dp,
     shape: Shape = RectangleShape,
 ): Modifier = this
     .padding(end = offset, bottom = offset)
@@ -110,25 +108,42 @@ fun Modifier.inked(
     }
     .border(border, Punk.Ink, shape)
 
+/** Dashed ink outline with no fill, used for collapsed cards. */
+fun Modifier.dashedBorder(width: Dp = 1.5.dp, color: Color = Punk.Ink.copy(alpha = 0.5f)): Modifier = drawBehind {
+    val w = width.toPx()
+    drawRect(color, topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+        style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))))
+}
+
 /** Black LED board surface. */
-fun Modifier.ledBoard(): Modifier = background(Punk.Ink).border(2.5.dp, Punk.Ink)
+fun Modifier.ledBoard(): Modifier = background(Punk.Ink).border(1.5.dp, Punk.Ink)
+
+/** A slanted red underline under the selected tab, chip or nav item. */
+fun Modifier.slantUnderline(show: Boolean, color: Color = Punk.Red): Modifier = drawBehind {
+    if (!show) return@drawBehind
+    val h = 3.dp.toPx()
+    val s = 3.dp.toPx()
+    val p = Path().apply {
+        moveTo(s, size.height - h); lineTo(size.width, size.height - h)
+        lineTo(size.width - s, size.height); lineTo(0f, size.height); close()
+    }
+    drawPath(p, color)
+}
 
 // ───────────────────────── small pieces
 
+/** Hairline between rows inside a card. */
 @Composable
-fun DashLine(modifier: Modifier = Modifier, color: Color = Punk.Ink.copy(alpha = 0.35f)) {
-    Canvas(modifier.fillMaxWidth().height(1.dp)) {
-        drawLine(color, Offset(0f, 0.5f), Offset(size.width, 0.5f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)))
-    }
+fun Hairline(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Punk.Hair))
 }
 
-/** Solid ink rule, used under title bars. */
 @Composable
-fun InkLine(thickness: Dp = 2.5.dp) {
-    Box(Modifier.fillMaxWidth().height(thickness).background(Punk.Ink))
+fun InkLine(thickness: Dp = 1.5.dp, color: Color = Punk.Ink) {
+    Box(Modifier.fillMaxWidth().height(thickness).background(color))
 }
 
-/** A tilted sticker label. */
+/** A label sticker. Sleek version: no tilt unless asked. */
 @Composable
 fun Sticker(
     text: String,
@@ -143,154 +158,189 @@ fun Sticker(
         modifier
             .rotate(tilt)
             .background(bg)
-            .border(2.dp, Punk.Ink)
+            .border(1.5.dp, Punk.Ink)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 1.dp),
     ) { Text(text, style = style.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
-/** The all-time-best marker: a red ink-outlined star. */
+/** Small square swatch, used for category colours. */
 @Composable
-fun Star(size: Int = 16) {
-    Text("★", style = T.head.copy(color = Punk.Red, fontSize = size.sp, shadow = Shadow(Punk.Ink, Offset(1.5f, 1.5f), 0f)))
+fun Dot(color: Color, size: Dp = 9.dp) {
+    Box(Modifier.size(size).background(color).border(1.5.dp, Punk.Ink))
 }
 
-// ───────────────────────── layout pieces
-
-/** White sticker-bomb card: ink outline, hard shadow, optional tilt and tape strip. */
+/** The all-time-best marker: a red star. */
 @Composable
-fun PunkCard(
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    tilt: Float = 0f,
-    tape: Boolean = false,
-    dim: Boolean = false,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Box(modifier.fillMaxWidth().rotate(tilt)) {
-        Column(Modifier.fillMaxWidth().inked(fill = if (dim) Punk.PaperDim else Punk.Card).padding(12.dp)) {
-            if (title != null || trailing != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title?.uppercase().orEmpty(), style = T.title,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
-                    trailing?.invoke(this)
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            content()
-        }
-        if (tape) {
-            Box(
-                Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).rotate(-6f)
-                    .size(width = 52.dp, height = 14.dp).background(Punk.Yellow.copy(alpha = 0.7f)),
+fun Star(size: Int = 14) {
+    Text("★", style = T.head.copy(color = Punk.Red, fontSize = size.sp, shadow = Shadow(Punk.Ink.copy(alpha = 0.6f), Offset(1f, 1f), 0f)))
+}
+
+/** Letter-spaced section caption above a card, with optional trailing text. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null, color: Color = Punk.Faint, onTrailing: (() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text.uppercase(), style = T.caps.copy(color = color), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (trailing != null) {
+            Text(
+                trailing, style = T.tiny.copy(color = Punk.Faint),
+                modifier = if (onTrailing != null) Modifier.clickable(onClick = onTrailing) else Modifier,
             )
         }
     }
 }
 
-/** Title bar on the main tabs: the Y2FIT logo sticker, the section name and a Japanese tag. */
+// ───────────────────────── layout pieces
+
+/**
+ * Sleek card: white, thin ink outline, 2dp hard shadow. An optional header row has a colour
+ * swatch, the title and trailing content, with a hairline under it. [dashed] draws a quiet
+ * dashed outline instead (used for collapsed cards).
+ */
 @Composable
-fun TitleBar(section: String, jp: String) {
-    Column(Modifier.fillMaxWidth()) {
+fun PunkCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    dot: Color? = null,
+    dim: Boolean = false,
+    dashed: Boolean = false,
+    padded: Boolean = true,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val surface = when {
+        dashed -> Modifier.padding(end = 2.dp, bottom = 2.dp).dashedBorder()
+        else -> Modifier.inked(fill = if (dim) Punk.PaperDim else Punk.Card, offset = if (dim) 0.dp else 2.dp)
+    }
+    Column(modifier.fillMaxWidth().then(surface)) {
+        if (title != null || trailing != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (dot != null) { Dot(dot); Spacer(Modifier.width(8.dp)) }
+                Text(
+                    title?.uppercase().orEmpty(), style = T.title.copy(color = if (dashed) Punk.Muted else Punk.Ink),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                trailing?.invoke(this)
+            }
+            if (!dashed) Hairline()
+        }
+        Column(if (padded) Modifier.padding(horizontal = 10.dp, vertical = 6.dp) else Modifier) { content() }
+    }
+}
+
+/**
+ * Header band for the main tabs: halftone paper with the Y2FIT logo, the section name and
+ * a Japanese label, optional extra content (date or month navigation), and a red rule.
+ */
+@Composable
+fun AppHeader(section: String?, jp: String, content: (@Composable ColumnScope.() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().halftone()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (content != null) 2.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Logo()
             Spacer(Modifier.weight(1f))
-            Text(section.uppercase(), style = T.title)
-            Spacer(Modifier.width(8.dp))
-            Sticker(jp, Punk.Yellow, tilt = 4f, style = T.jp.copy(fontSize = 12.sp))
+            if (section != null) {
+                Text(section.uppercase(), style = T.title)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(jp, style = T.jp.copy(color = Punk.Faint, fontSize = 12.sp))
         }
-        InkLine()
+        content?.invoke(this)
+        InkLine(3.dp, Punk.Red)
     }
 }
 
 @Composable
-fun Logo(fontSize: Int = 20) {
-    Box(Modifier.rotate(-3f).background(Punk.Ink).padding(horizontal = 7.dp)) {
-        Text("Y2FIT", style = T.display.copy(color = Punk.Paper, fontSize = fontSize.sp))
+fun Logo(fontSize: Int = 15) {
+    Box(Modifier.background(Punk.Ink).padding(horizontal = 6.dp)) {
+        Text("Y2FIT", style = T.display.copy(color = Punk.Screen, fontSize = fontSize.sp))
     }
 }
 
-/** Header for pushed (non-tab) screens. */
+/** "‹  kicker / TITLE  ›" navigation used in header bands for the day or the month. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HeaderNav(
+    kicker: String,
+    title: String,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    nextEnabled: Boolean = true,
+    kickerColor: Color = Punk.Red,
+    onTitleClick: (() -> Unit)? = null,
+    onTitleLongClick: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Arrow("‹", true, onPrev)
+        Column(
+            Modifier.weight(1f).then(
+                if (onTitleClick != null || onTitleLongClick != null)
+                    Modifier.combinedClickable(onClick = { onTitleClick?.invoke() }, onLongClick = onTitleLongClick)
+                else Modifier,
+            ).padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(kicker.uppercase(), style = T.caps.copy(color = kickerColor), maxLines = 1)
+            Text(title.uppercase(), style = T.display.copy(fontSize = 19.sp), maxLines = 1)
+        }
+        Arrow("›", nextEnabled, onNext)
+    }
+}
+
+@Composable
+private fun Arrow(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).alpha(if (enabled) 1f else 0.25f).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = T.display.copy(fontSize = 20.sp)) }
+}
+
+/** Header for pushed (non-tab) screens, with optional underline tabs. */
 @Composable
 fun ScreenHeader(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().background(Punk.Screen)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                IconBtn("‹", onClick = onBack)
-                Spacer(Modifier.width(10.dp))
-            }
+            if (onBack != null) Arrow("‹", true, onBack) else Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title.uppercase(), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle.uppercase(), style = T.tiny, maxLines = 1)
+                if (subtitle != null) Text(subtitle.uppercase(), style = T.caps, maxLines = 1)
             }
             actions()
         }
+        below?.invoke(this)
         InkLine()
     }
 }
 
-/**
- * Train-station sign: red bars top and bottom, the current stop big in the middle,
- * the previous and next stops on either side.
- */
-@OptIn(ExperimentalFoundationApi::class)
+/** Equal-width text tabs with a slanted red underline on the selected one. */
 @Composable
-fun StationSign(
-    kicker: String,
-    title: String,
-    prevLabel: String,
-    nextLabel: String,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier,
-    nextEnabled: Boolean = true,
-    kickerColor: Color = Punk.Red,
-    onTitleClick: (() -> Unit)? = null,
-    onTitleLongClick: (() -> Unit)? = null,
-) {
-    Column(modifier.fillMaxWidth().inked()) {
-        Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SignStop("‹", prevLabel, true, onPrev, Alignment.Start)
-            Column(
-                Modifier.weight(1f).then(
-                    if (onTitleClick != null || onTitleLongClick != null)
-                        Modifier.combinedClickable(onClick = { onTitleClick?.invoke() }, onLongClick = onTitleLongClick)
-                    else Modifier,
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(kicker, style = T.jp.copy(color = kickerColor, fontSize = 12.sp), maxLines = 1)
-                Text(title.uppercase(), style = T.display.copy(fontSize = 16.sp), textAlign = TextAlign.Center, maxLines = 1)
+fun UnderlineTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Column {
+        Hairline()
+        Row(Modifier.fillMaxWidth()) {
+            tabs.forEachIndexed { i, t ->
+                Box(
+                    Modifier.weight(1f).clickable { onSelect(i) }.padding(top = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        t, style = T.chip.copy(color = if (i == selected) Punk.Ink else Punk.Faint), maxLines = 1,
+                        modifier = Modifier.slantUnderline(i == selected).padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                    )
+                }
             }
-            SignStop("›", nextLabel, nextEnabled, onNext, Alignment.End)
         }
-        Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
-    }
-}
-
-@Composable
-private fun SignStop(arrow: String, label: String, enabled: Boolean, onClick: () -> Unit, align: Alignment.Horizontal) {
-    Column(
-        Modifier.width(54.dp).alpha(if (enabled) 1f else 0.3f).clickable(enabled = enabled, onClick = onClick),
-        horizontalAlignment = align,
-    ) {
-        Text(arrow, style = T.display.copy(fontSize = 20.sp))
-        Text(label, style = T.tiny, maxLines = 2, textAlign = if (align == Alignment.Start) TextAlign.Start else TextAlign.End)
     }
 }
 
@@ -299,8 +349,8 @@ private fun SignStop(arrow: String, label: String, enabled: Boolean, onClick: ()
 enum class BtnStyle { PRIMARY, SECONDARY, DANGER }
 
 /**
- * Cel-shaded button: red for the main action, white for secondary, and hazard-taped for
- * destructive actions. Pressing it pushes it down into its shadow.
+ * Cel-shaded button: red for the main action, white for secondary, and a hazard-edged
+ * white button for destructive actions. Pressing it pushes it down into its shadow.
  */
 @Composable
 fun PunkButton(
@@ -312,14 +362,15 @@ fun PunkButton(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val o = if (pressed || !enabled) 0.dp else 3.dp
+    val o = if (pressed || !enabled) 0.dp else 2.dp
     val base = modifier
         .alpha(if (enabled) 1f else 0.45f)
-        .padding(start = 3.dp - o, top = 3.dp - o)
+        .padding(start = 2.dp - o, top = 2.dp - o)
     val click = Modifier.clickable(src, indication = null, enabled = enabled, onClick = onClick)
     if (style == BtnStyle.DANGER) {
-        Box(base.inked(fill = Punk.Yellow, offset = o).hazard().then(click).padding(5.dp)) {
-            Box(Modifier.fillMaxWidth().background(Punk.Paper).padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
+        Column(base.inked(offset = o).then(click)) {
+            Box(Modifier.fillMaxWidth().height(6.dp).hazard(stripe = 6.dp))
+            Box(Modifier.fillMaxWidth().padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                 Text(text.uppercase(), style = T.button.copy(color = Punk.Red), maxLines = 1)
             }
         }
@@ -328,80 +379,71 @@ fun PunkButton(
     val fill = if (style == BtnStyle.PRIMARY) Punk.Red else Punk.Card
     val fg = if (style == BtnStyle.PRIMARY) Punk.White else Punk.Ink
     Box(
-        base.inked(fill = fill, offset = o).then(click).padding(horizontal = 12.dp, vertical = 10.dp),
+        base.inked(fill = fill, offset = o).then(click).padding(horizontal = 12.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text.uppercase(), style = T.button.copy(color = fg), maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 
-/** Small square cel-shaded button for −, +, ‹ and ›. */
+/** Plain text action (no box), e.g. "+ note" or a header "+". */
 @Composable
-fun IconBtn(text: String, enabled: Boolean = true, size: Dp = 38.dp, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val o = if (pressed || !enabled) 0.dp else 3.dp
-    Box(
-        Modifier
-            .alpha(if (enabled) 1f else 0.35f)
-            .padding(start = 3.dp - o, top = 3.dp - o)
-            .size(size + o)
-            .inked(offset = o)
-            .clickable(src, indication = null, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, style = T.display.copy(fontSize = (size.value * 0.5f).sp)) }
+fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, style: TextStyle = T.label, color: Color = Punk.Muted) {
+    Text(
+        text, style = style.copy(color = color),
+        modifier = modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+    )
 }
 
-/** Angled tab / chip. Selected is black with yellow text (or a custom colour pair). */
+/** Horizontally scrolling text chips; the selected one gets the slanted red underline. */
 @Composable
-fun SlantTab(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    selBg: Color = Punk.Ink,
-    selFg: Color = Punk.Yellow,
-) {
-    val shape = SlantShape(6.dp)
-    Box(
-        modifier
-            .clip(shape)
-            .background(if (selected) selBg else Punk.Card)
-            .border(2.dp, Punk.Ink, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, style = T.chip.copy(color = if (selected) selFg else Punk.Ink), maxLines = 1) }
-}
-
-@Composable
-fun TabStrip(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun ChipRow(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        tabs.forEachIndexed { i, t -> SlantTab(t, i == selected, { onSelect(i) }, Modifier.weight(1f)) }
-    }
-}
-
-/** A scrollable row of angled chips. [red] marks range pickers (1M/3M/…). */
-@Composable
-fun ChipRow(options: List<String>, selected: Int, red: Boolean = false, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         options.forEachIndexed { i, o ->
-            SlantTab(
-                o, i == selected, { onSelect(i) },
-                selBg = if (red) Punk.Red else Punk.Ink,
-                selFg = if (red) Punk.White else Punk.Yellow,
+            Text(
+                o, style = T.chip.copy(color = if (i == selected) Punk.Ink else Punk.Faint), maxLines = 1,
+                modifier = Modifier
+                    .clickable { onSelect(i) }
+                    .slantUnderline(i == selected)
+                    .padding(start = 3.dp, end = 3.dp, top = 6.dp, bottom = 8.dp),
             )
         }
     }
 }
 
-/** Text field: white with an ink outline, or a black LED board with yellow dot-matrix digits. */
+/** Boxed choice chip for pickers in dialogs. Selected is black with yellow text (or [selBg]). */
+@Composable
+fun BoxChip(text: String, selected: Boolean, onClick: () -> Unit, selBg: Color = Punk.Ink, selFg: Color = Punk.Yellow) {
+    Box(
+        Modifier
+            .background(if (selected) selBg else Punk.Card)
+            .border(1.5.dp, Punk.Ink)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+    ) { Text(text, style = T.chip.copy(color = if (selected) selFg else Punk.Ink), maxLines = 1) }
+}
+
+/** Joined segmented toggle, e.g. KG | LB. */
+@Composable
+fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    Row(modifier.border(1.5.dp, Punk.Ink).height(IntrinsicSize.Min)) {
+        options.forEachIndexed { i, o ->
+            if (i > 0) Box(Modifier.width(1.5.dp).fillMaxHeight().background(Punk.Ink))
+            Box(
+                Modifier
+                    .background(if (i == selected) Punk.Ink else Punk.Card)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(o, style = T.chip.copy(color = if (i == selected) Punk.Yellow else Punk.Ink), maxLines = 1) }
+        }
+    }
+}
+
+/** Underlined text field (search, names), or a boxed black LED field for numbers. */
 @Composable
 fun PunkField(
     value: String,
@@ -413,7 +455,7 @@ fun PunkField(
     led: Boolean = false,
     big: Boolean = false,
 ) {
-    val style = (if (led) T.led.copy(fontSize = if (big) 28.sp else 20.sp) else T.body).copy(
+    val style = (if (led) T.led.copy(fontSize = if (big) 26.sp else 20.sp) else T.body).copy(
         textAlign = if (center) TextAlign.Center else TextAlign.Start,
     )
     BasicTextField(
@@ -428,9 +470,13 @@ fun PunkField(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(if (led) Punk.Ink else Punk.Card)
-                    .border(2.5.dp, Punk.Ink)
-                    .padding(horizontal = 10.dp, vertical = if (led) 2.dp else 9.dp),
+                    .then(
+                        if (led) Modifier.background(Punk.Ink).padding(horizontal = 6.dp, vertical = 2.dp)
+                        else Modifier.drawBehind {
+                            val w = 1.5.dp.toPx()
+                            drawLine(Punk.Ink, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
+                        }.padding(vertical = 8.dp),
+                    ),
                 contentAlignment = if (center) Alignment.Center else Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, style = style.copy(color = if (led) Punk.Led.copy(alpha = 0.35f) else Punk.Faint))
@@ -440,7 +486,7 @@ fun PunkField(
     )
 }
 
-/** − [LED value] + control for weight, reps and other numbers. */
+/** Compact LED stepper: a small caption, then [− | value | +] in one framed bar. */
 @Composable
 fun Stepper(
     label: String,
@@ -448,49 +494,75 @@ fun Stepper(
     onValueChange: (String) -> Unit,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
+    modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Decimal,
+    placeholder: String = "0",
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(label.uppercase(), style = T.tiny)
-        Spacer(Modifier.height(3.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBtn("−", onClick = onMinus)
+    Column(modifier) {
+        if (label.isNotEmpty()) {
+            Text(label.uppercase(), style = T.caps)
+            Spacer(Modifier.height(3.dp))
+        }
+        Row(Modifier.fillMaxWidth().inked(fill = Punk.Ink).height(IntrinsicSize.Min)) {
+            StepKey("−", onMinus)
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(Punk.Ink))
             PunkField(
-                value, onValueChange,
-                Modifier.weight(1f).padding(horizontal = 6.dp),
-                placeholder = "0", keyboardType = keyboardType, center = true, led = true, big = true,
+                value, onValueChange, Modifier.weight(1f),
+                placeholder = placeholder, keyboardType = keyboardType, center = true, led = true, big = true,
             )
-            IconBtn("+", onClick = onPlus)
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(Punk.Ink))
+            StepKey("+", onPlus)
         }
     }
 }
 
-/** Stat readout on a black LED board with a red hard shadow. */
 @Composable
-fun LedTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    sub: String? = null,
-    subColor: Color = Punk.LedDim,
-    shadow: Color = Punk.Red,
-) {
-    Column(modifier.inked(fill = Punk.Ink, shadow = shadow).padding(horizontal = 8.dp, vertical = 5.dp)) {
-        Text(label.uppercase(), style = T.tiny.copy(color = Punk.LedDim), maxLines = 1)
-        Text(value, style = T.led.copy(fontSize = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun StepKey(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.width(36.dp).fillMaxHeight().background(Punk.Card).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = T.head) }
+}
+
+/** One-line black LED strip, e.g. "2 EX · 5 SETS · 770 KG". */
+@Composable
+fun LedStrip(text: String, modifier: Modifier = Modifier, fontSize: Int = 15) {
+    Box(modifier.background(Punk.Ink).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(text.uppercase(), style = T.led.copy(fontSize = fontSize.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Plain headline number with a caption above and an optional coloured line below. */
+@Composable
+fun BigStat(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = Punk.Faint, size: Int = 22) {
+    Column(modifier) {
+        Text(label.uppercase(), style = T.caps, maxLines = 1)
+        Text(value, style = T.display.copy(fontSize = size.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (sub != null) Text(sub, style = T.tiny.copy(color = subColor), maxLines = 1)
+    }
+}
+
+/** Two-column settings-style row: label on the left, control on the right. */
+@Composable
+fun KeyValueRow(label: String, onClick: (() -> Unit)? = null, value: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = T.body, modifier = Modifier.weight(1f))
+        value()
     }
 }
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = T.tiny, modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Text(text, style = T.tiny.copy(color = Punk.Faint), modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 @Composable
 fun EmptyState(title: String, message: String) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Sticker(title.uppercase(), Punk.Red, tilt = -3f, style = T.head)
+        Sticker(title.uppercase(), Punk.Red, style = T.head)
         Spacer(Modifier.height(12.dp))
         Text(message, style = T.label, textAlign = TextAlign.Center)
     }
@@ -506,17 +578,16 @@ fun PunkDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .inked(fill = Punk.Paper, offset = 5.dp)
-                .halftone()
-                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(16.dp),
-        ) {
-            Sticker(title.uppercase(), Punk.Ink, fg = Punk.Yellow, tilt = -2f, style = T.head)
-            Spacer(Modifier.height(14.dp))
-            content()
+        Column(Modifier.fillMaxWidth().inked(fill = Punk.Screen, offset = 4.dp)) {
+            Column(Modifier.fillMaxWidth().halftone().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(title.uppercase(), style = T.head)
+            }
+            InkLine(3.dp, Punk.Red)
+            Column(
+                Modifier
+                    .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(16.dp),
+            ) { content() }
         }
     }
 }

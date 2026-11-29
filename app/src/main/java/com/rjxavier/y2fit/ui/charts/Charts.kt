@@ -69,10 +69,10 @@ fun LineChart(
 
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(sel?.first?.color ?: Punk.Faint).border(1.dp, Punk.Ink))
+            Box(Modifier.size(8.dp).background(sel?.first?.color ?: Punk.Quiet).border(1.dp, Punk.Ink))
             Spacer(Modifier.width(6.dp))
             Text(
-                sel?.let { readout(it.first, it.second) } ?: "TAP THE CHART TO INSPECT POINTS",
+                sel?.let { readout(it.first, it.second) } ?: "TAP THE CHART TO INSPECT",
                 style = T.label.copy(color = if (sel != null) Punk.Ink else Punk.Faint),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -177,24 +177,19 @@ fun LineChart(
     }
 }
 
-/** Inked bar chart: black bars with outlines, the selected week in red. Tap a bar to read it. */
+/** Quiet bar chart: muted bars, the selected week in red. Tap a bar to read it below. */
 @Composable
 fun BarChart(
     values: List<Double>,
     labels: List<String>,
     valueLabel: (Double) -> String,
     modifier: Modifier = Modifier,
-    height: Dp = 120.dp,
+    height: Dp = 96.dp,
 ) {
     if (values.isEmpty()) return
     var selected by remember(values) { mutableIntStateOf(values.lastIndex) }
     val maxV = (values.maxOrNull() ?: 0.0).coerceAtLeast(1e-9)
     Column(modifier.fillMaxWidth()) {
-        Text(
-            "${labels.getOrElse(selected) { "" }} · ${valueLabel(values.getOrElse(selected) { 0.0 })}",
-            style = T.bodyBold.copy(fontSize = 13.sp),
-        )
-        Spacer(Modifier.height(6.dp))
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -207,27 +202,20 @@ fun BarChart(
                 },
         ) {
             val slot = size.width / values.size
-            val bw = slot * 0.7f
-            val stroke = 1.5.dp.toPx()
+            val bw = slot * 0.66f
             values.forEachIndexed { i, v ->
-                val bh = (v / maxV * (size.height - 6f)).toFloat()
+                val bh = (v / maxV * (size.height - 4f)).toFloat().coerceAtLeast(2.dp.toPx())
                 val left = i * slot + (slot - bw) / 2
-                val isSel = i == selected
-                if (bh > 0f) {
-                    val top = size.height - bh
-                    drawRect(if (isSel) Punk.Red else Punk.Ink, Offset(left, top), Size(bw, bh))
-                    drawRect(Punk.Ink, Offset(left, top), Size(bw, bh), style = Stroke(stroke))
-                } else if (isSel) {
-                    drawRect(Punk.Red, Offset(left, size.height - 4f), Size(bw, 4f))
-                }
+                drawRect(if (i == selected) Punk.Red else if (v > 0) Punk.Ink else Punk.Quiet, Offset(left, size.height - bh), Size(bw, bh))
             }
-            drawLine(Punk.Ink, Offset(0f, size.height - 1.25.dp.toPx()), Offset(size.width, size.height - 1.25.dp.toPx()), 2.5.dp.toPx())
+            drawLine(Punk.Ink, Offset(0f, size.height - 0.75.dp.toPx()), Offset(size.width, size.height - 0.75.dp.toPx()), 1.5.dp.toPx())
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(labels.firstOrNull().orEmpty(), style = T.tiny)
-            Spacer(Modifier.weight(1f))
-            Text(labels.lastOrNull().orEmpty(), style = T.tiny)
+            Text(
+                "${labels.getOrElse(selected) { "" }} · ${valueLabel(values.getOrElse(selected) { 0.0 })}",
+                style = T.bodyBold.copy(fontSize = 12.sp), modifier = Modifier.weight(1f),
+            )
+            Text("${labels.firstOrNull().orEmpty()} – ${labels.lastOrNull().orEmpty()}", style = T.tiny.copy(color = Punk.Faint))
         }
     }
 }
-

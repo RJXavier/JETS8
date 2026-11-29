@@ -27,14 +27,13 @@ private val NameSuggestions = listOf(
 fun NameWorkoutDialog(current: String, day: Long, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
     PunkDialog("NAME WORKOUT", onDismiss) {
-        Text(dayLabel(day), style = T.label)
-        Spacer(Modifier.height(8.dp))
+        Text(dayLabel(day), style = T.caps)
         PunkField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Chest Day")
-        Spacer(Modifier.height(12.dp))
-        Text("QUICK PICKS", style = T.tiny)
+        Spacer(Modifier.height(14.dp))
+        Text("QUICK PICKS", style = T.caps)
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            NameSuggestions.forEach { s -> SlantTab(s.uppercase(), name.equals(s, ignoreCase = true), { name = s }) }
+            NameSuggestions.forEach { s -> BoxChip(s.uppercase(), name.equals(s, ignoreCase = true), { name = s }) }
         }
         Spacer(Modifier.height(18.dp))
         Row {
@@ -77,16 +76,16 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
     }
 
     PunkDialog("COPY A WORKOUT", onDismiss) {
-        Text("INTO ${dayLabel(targetDay)}", style = T.label)
+        Text("INTO ${dayLabel(targetDay)}", style = T.caps)
         Spacer(Modifier.height(10.dp))
         if (trained.isEmpty()) {
-            Text("NO OTHER WORKOUTS LOGGED YET", style = T.label.copy(color = Punk.Faint))
+            Text("No other workouts logged yet.", style = T.label)
             Spacer(Modifier.height(14.dp))
             PunkButton("CLOSE", onDismiss, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
             return@PunkDialog
         }
         if (recent.isNotEmpty()) {
-            Text("RECENT", style = T.tiny)
+            Text("RECENT", style = T.caps)
             Spacer(Modifier.height(6.dp))
             ChipRow(
                 options = recent.map { (nameMap[it] ?: shortDay(it)).uppercase() },
@@ -97,7 +96,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
             }
             Spacer(Modifier.height(12.dp))
         }
-        Text("OR PICK ANY DAY", style = T.tiny)
+        Text("OR PICK ANY DAY", style = T.caps)
         Spacer(Modifier.height(6.dp))
         MonthGrid(
             month = month,
@@ -113,21 +112,21 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
         val sets = sel?.let { byDay[it] }.orEmpty()
         PunkCard(title = sel?.let { (nameMap[it] ?: "Unnamed workout") + " · " + shortDay(it) } ?: "Select a workout") {
             if (sets.isEmpty()) {
-                Text("TAP A HIGHLIGHTED DAY", style = T.label.copy(color = Punk.Faint))
+                Text("Tap a red day.", style = T.label)
             } else {
                 val perEx = sets.groupBy { it.exerciseId }.entries.toList()
                 perEx.take(8).forEach { (exId, s) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            (exMap[exId]?.name ?: "—").uppercase(), style = T.body,
+                            exMap[exId]?.name ?: "—", style = T.body,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text("× ${s.size}", style = T.label.copy(color = Punk.Red))
+                        Text("${s.size} sets", style = T.tiny.copy(color = Punk.Faint))
                     }
                 }
-                if (perEx.size > 8) Text("+ ${perEx.size - 8} MORE", style = T.tiny)
+                if (perEx.size > 8) Text("+ ${perEx.size - 8} more", style = T.tiny)
                 Spacer(Modifier.height(4.dp))
-                Text("${perEx.size} EXERCISES · ${sets.size} SETS", style = T.tiny)
+                Text("${perEx.size} exercises · ${sets.size} sets", style = T.tiny.copy(color = Punk.Faint))
             }
         }
         Spacer(Modifier.height(16.dp))

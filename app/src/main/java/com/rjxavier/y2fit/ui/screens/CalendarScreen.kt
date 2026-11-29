@@ -1,11 +1,8 @@
 package com.rjxavier.y2fit.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -14,9 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rjxavier.y2fit.domain.dayLabel
+import com.rjxavier.y2fit.domain.today
 import com.rjxavier.y2fit.ui.components.*
-import com.rjxavier.y2fit.ui.theme.BlobShape
 import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
 import java.time.LocalDate
@@ -32,6 +28,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val nameMap = remember(names) { names.associate { it.epochDay to it.name } }
     var monthStr by rememberSaveable { mutableStateOf(YearMonth.from(LocalDate.ofEpochDay(selectedDay)).toString()) }
     val ym = YearMonth.parse(monthStr)
+    val thisMonth = YearMonth.from(LocalDate.ofEpochDay(today()))
 
     val monthStart = ym.atDay(1).toEpochDay()
     val monthEnd = ym.atEndOfMonth().toEpochDay()
@@ -41,60 +38,53 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val sessionsThisYear = trainedSet.count { it in yearStart..yearEnd }
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar("CALENDAR", "カレンダー")
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.fillMaxWidth().inked()) {
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
-                Column(Modifier.padding(10.dp)) {
-                    MonthGrid(
-                        month = ym,
-                        onMonthChange = { monthStr = it.toString() },
-                        trained = trainedSet,
-                        selectedDay = selectedDay,
-                        onPick = onPick,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).background(Punk.Red, BlobShape).border(1.5.dp, Punk.Ink, BlobShape))
-                        Text(" TRAINED   ", style = T.tiny)
-                        Box(Modifier.size(12.dp).border(3.dp, Punk.Yellow, CircleShape))
-                        Text(" TODAY   ", style = T.tiny)
-                        Box(Modifier.size(12.dp).border(2.dp, Punk.Ink, CircleShape))
-                        Text(" SELECTED", style = T.tiny)
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LedTile("THIS MONTH", "${monthDays.size}", Modifier.weight(1f), sub = "SESSIONS")
-                LedTile("${ym.year}", "$sessionsThisYear", Modifier.weight(1f), sub = "SESSIONS")
-                LedTile("ALL TIME", "${trainedSet.size}", Modifier.weight(1f), sub = "SESSIONS")
-            }
-            PunkCard(title = "WORKOUTS THIS MONTH", tape = true) {
-                if (monthDays.isEmpty()) Text("NO WORKOUTS LOGGED THIS MONTH", style = T.label.copy(color = Punk.Faint))
-                monthDays.forEach { d ->
+        AppHeader(section = null, jp = "カレンダー") {
+            HeaderNav(
+                kicker = "${jpMonth(ym)} · ${monthDays.size} sessions",
+                title = monthTitle(ym),
+                onPrev = { monthStr = ym.minusMonths(1).toString() },
+                onNext = { monthStr = ym.plusMonths(1).toString() },
+                nextEnabled = ym < thisMonth,
+            )
+        }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp)) {
+            MonthGrid(
+                month = ym,
+                onMonthChange = { monthStr = it.toString() },
+                trained = trainedSet,
+                selectedDay = selectedDay,
+                onPick = onPick,
+                showNav = false,
+            )
+            Text(
+                "$sessionsThisYear in ${ym.year} · ${trainedSet.size} all time",
+                style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+            )
+            SectionLabel("THIS MONTH")
+            PunkCard {
+                if (monthDays.isEmpty()) Text("No workouts logged this month.", style = T.label, modifier = Modifier.padding(vertical = 6.dp))
+                monthDays.forEachIndexed { i, d ->
+                    if (i > 0) Hairline()
                     val sets = byDay[d].orEmpty()
+                    val exCount = sets.map { it.exerciseId }.distinct().size
                     Row(
-                        Modifier.fillMaxWidth().clickable { onPick(d) }.padding(vertical = 7.dp),
+                        Modifier.fillMaxWidth().clickable { onPick(d) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(LocalDate.ofEpochDay(d).dayOfMonth.toString(), style = T.head, modifier = Modifier.width(34.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                (nameMap[d] ?: "Unnamed workout").uppercase(),
-                                style = T.title.copy(color = if (nameMap[d] != null) Punk.Red else Punk.Faint),
+                                nameMap[d] ?: "Unnamed workout",
+                                style = T.bodyBold.copy(color = if (nameMap[d] != null) Punk.Ink else Punk.Faint),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                "${dayLabel(d)} · ${sets.map { it.exerciseId }.distinct().size} EXERCISES · ${sets.size} SETS",
-                                style = T.tiny,
-                            )
+                            Text("$exCount ${if (exCount == 1) "exercise" else "exercises"} · ${sets.size} sets", style = T.tiny.copy(color = Punk.Faint))
                         }
                         Text("›", style = T.head)
                     }
-                    DashLine()
                 }
             }
-            Hint("TAP A DAY TO OPEN ITS LOG")
+            Hint("tap a day to open its log", Modifier.padding(top = 10.dp))
         }
     }
 }

@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,38 +49,48 @@ fun ProgressScreen() {
         if (exMap[exB] == null || counts[exB] == null) exB = trained.firstOrNull { it.id != exA }?.id ?: -1L
     }
 
+    var showCompare by rememberSaveable { mutableStateOf(false) }
+
     Column(Modifier.fillMaxSize()) {
-        TitleBar("ANALYTICS", "記録")
+        AppHeader(section = "STATS", jp = "記録")
         if (allSets.isEmpty()) {
             EmptyState("NO SIGNAL", "Log some workouts and your progress, comparisons and graphs will appear here.")
             return@Column
         }
         val a = exMap[exA]
         val b = exMap[exB]
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { OverviewPanel(allSets, u) }
             item { WeeklyPanel(allSets, u) }
             item { SplitPanel(allSets, exMap, categories) }
             item {
-                PunkCard(title = "EXERCISE ANALYSIS", tape = true) {
-                    ChipRow(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
-                    Spacer(Modifier.height(12.dp))
-                    SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "SELECT…", Punk.Led) { picking = 1 }
-                    if (mode == 1) {
+                PunkButton(
+                    if (showCompare) "HIDE EXERCISE ANALYSIS" else "EXERCISE ANALYSIS ›",
+                    { showCompare = !showCompare }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY,
+                )
+            }
+            if (showCompare) {
+                item {
+                    Column {
+                        ChipRow(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
                         Spacer(Modifier.height(8.dp))
-                        SelectorBox("EXERCISE B", b?.name ?: "SELECT…", Punk.Pink) { picking = 2 }
+                        SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "Select…", Punk.Led) { picking = 1 }
+                        if (mode == 1) {
+                            Spacer(Modifier.height(6.dp))
+                            SelectorBox("EXERCISE B", b?.name ?: "Select…", Punk.Pink) { picking = 2 }
+                        }
                     }
                 }
-            }
-            if (a != null) {
-                item {
-                    when (mode) {
-                        0 -> ExerciseProgressChart(a, setsByEx[a.id].orEmpty())
-                        1 -> {
-                            if (b != null) VsExercisePanel(a, b, setsByEx[a.id].orEmpty(), setsByEx[b.id].orEmpty())
-                            else Text("SELECT A SECOND EXERCISE", style = T.label)
+                if (a != null) {
+                    item {
+                        when (mode) {
+                            0 -> ExerciseProgressChart(a, setsByEx[a.id].orEmpty())
+                            1 -> {
+                                if (b != null) VsExercisePanel(a, b, setsByEx[a.id].orEmpty(), setsByEx[b.id].orEmpty())
+                                else Text("Select a second exercise.", style = T.label)
+                            }
+                            else -> VsPeriodPanel(a, setsByEx[a.id].orEmpty())
                         }
-                        else -> VsPeriodPanel(a, setsByEx[a.id].orEmpty())
                     }
                 }
             }
@@ -120,16 +129,16 @@ private fun OverviewPanel(all: List<WorkoutSet>, u: Units) {
     val (d2, c2) = deltaText(v30, vp)
     val (d3, c3) = deltaText(last30.size.toDouble(), prev30.size.toDouble())
 
-    PunkCard(title = "OVERVIEW") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LedTile("SESSIONS", "${days.size}", Modifier.weight(1f), sub = "ALL TIME")
-            LedTile("LAST 30D", "$s30", Modifier.weight(1f), sub = d1, subColor = c1)
-            LedTile("WK STREAK", "$streak", Modifier.weight(1f), sub = "WEEKS")
+    Column {
+        Row {
+            BigStat("LAST 30D", "$s30", Modifier.weight(1f), sub = "sessions · $d1", subColor = c1)
+            BigStat("VOLUME 30D", compact(u.w(v30)), Modifier.weight(1f), sub = "${u.wUnit} · $d2", subColor = c2)
+            BigStat("STREAK", "$streak", Modifier.weight(1f), sub = if (streak == 1) "week" else "weeks")
         }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LedTile("30D VOLUME", "${compact(u.w(v30))} ${u.wUnit}", Modifier.weight(1f), sub = d2, subColor = c2)
-            LedTile("30D SETS", "${last30.size}", Modifier.weight(1f), sub = d3, subColor = c3)
+        Spacer(Modifier.height(6.dp))
+        Row {
+            Text("${days.size} sessions all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Faint))
+            Text(d3, style = T.tiny.copy(color = c3))
         }
     }
 }
@@ -148,17 +157,21 @@ private fun WeeklyPanel(all: List<WorkoutSet>, u: Units) {
             else -> s.size.toDouble()
         }
     }
-    PunkCard(title = "WEEKLY OUTPUT") {
-        ChipRow(listOf("VOLUME", "SESSIONS", "SETS"), metric) { metric = it }
-        Spacer(Modifier.height(12.dp))
+    PunkCard(title = "WEEKLY", trailing = {
+        Box(Modifier.width(150.dp)) { ChipRow(listOf("VOL", "SESS", "SETS"), metric) { metric = it } }
+    }) {
+        Spacer(Modifier.height(4.dp))
         BarChart(
             values = values,
-            labels = weeks.map { "WK " + shortDay(it) },
+            labels = weeks.map { "wk " + shortDay(it).lowercase().replaceFirstChar { c -> c.uppercase() } },
             valueLabel = { if (metric == 0) "${compact(it)} ${u.wUnit}" else it.clean(0) },
         )
+        Spacer(Modifier.height(4.dp))
     }
 }
 
+/** Sets per category over 30 days as one stacked bar with a legend. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, categories: List<Category>) {
     val t = today()
@@ -168,18 +181,25 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             .mapValues { it.value.size }
             .entries.sortedByDescending { it.value }
     }
-    val total = split.sumOf { it.value }.coerceAtLeast(1)
-    PunkCard(title = "TRAINING SPLIT · LAST 30 DAYS") {
-        if (split.isEmpty()) Text("NO SETS IN THE LAST 30 DAYS", style = T.label.copy(color = Punk.Faint))
-        split.forEach { e ->
-            val name = categories.firstOrNull { it.id == e.key }?.name ?: "OTHER"
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name.uppercase(), style = T.label, modifier = Modifier.width(92.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.weight(1f).height(12.dp).background(Punk.Card).border(1.5.dp, Punk.Ink)) {
-                    Box(Modifier.fillMaxWidth(e.value / total.toFloat()).fillMaxHeight().background(catColor(e.key)).border(1.5.dp, Punk.Ink))
-                }
-                Text("${e.value}", style = T.label.copy(color = Punk.Ink), modifier = Modifier.width(40.dp), textAlign = TextAlign.End)
+    PunkCard(title = "SPLIT · 30 DAYS") {
+        if (split.isEmpty()) {
+            Text("No sets in the last 30 days.", style = T.label, modifier = Modifier.padding(vertical = 6.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(12.dp).border(1.5.dp, Punk.Ink)) {
+                split.forEach { e -> Box(Modifier.weight(e.value.toFloat()).fillMaxHeight().background(catColor(e.key))) }
             }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                split.forEach { e ->
+                    val name = categories.firstOrNull { it.id == e.key }?.name ?: "Other"
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Dot(catColor(e.key), 8.dp)
+                        Text(" ${name.lowercase()} ", style = T.tiny)
+                        Text("${e.value}", style = T.tiny.copy(color = Punk.Ink))
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -207,7 +227,7 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
     PunkCard(title = "A VS B · ${metric.label}") {
         ChipRow(common.map { it.label }, common.indexOf(metric)) { metric = common[it] }
         Spacer(Modifier.height(8.dp))
-        ChipRow(Range.entries.map { it.label }, range.ordinal, red = true) { range = Range.entries[it] }
+        ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
         Spacer(Modifier.height(14.dp))
         LineChart(
             series = listOf(
@@ -266,7 +286,7 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
     val sp = summarize(prev)
 
     PunkCard(title = "PERIOD VS PERIOD") {
-        ChipRow(options.map { "${it}W" }, options.indexOf(weeks), red = true) { weeks = options[it] }
+        ChipRow(options.map { "${it}W" }, options.indexOf(weeks)) { weeks = options[it] }
         Spacer(Modifier.height(8.dp))
         ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
         Spacer(Modifier.height(14.dp))

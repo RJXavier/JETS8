@@ -1,7 +1,6 @@
 package com.rjxavier.y2fit.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,7 +30,6 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     val exercises by app.repo.exercises.collectAsState(initial = emptyList())
     val categories by app.repo.categories.collectAsState(initial = emptyList())
-    val catMap = remember(categories) { categories.associateBy { it.id } }
 
     var query by remember { mutableStateOf("") }
     var catFilter by remember { mutableStateOf<Long?>(null) }
@@ -41,49 +39,56 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     val filtered = remember(exercises, query, catFilter) {
         exercises.filter { (catFilter == null || it.categoryId == catFilter) && it.name.contains(query.trim(), ignoreCase = true) }
     }
+    // Grouped under category headings, in category order.
+    val groups = remember(filtered, categories) {
+        val byCat = filtered.groupBy { it.categoryId }
+        categories.mapNotNull { c -> byCat[c.id]?.let { c to it } } +
+            byCat.filterKeys { id -> categories.none { it.id == id } }.values.flatten().let { if (it.isEmpty()) emptyList() else listOf(null to it) }
+    }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("SELECT EXERCISE", null, onBack) {
-            IconBtn("+") { showNew = true }
-        }
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            PunkField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "SEARCH ${exercises.size} EXERCISES…")
-            Spacer(Modifier.height(8.dp))
-            ChipRow(listOf("ALL") + categories.map { it.name.uppercase() }, selected = categories.indexOfFirst { it.id == catFilter } + 1) { i ->
-                catFilter = if (i == 0) null else categories[i - 1].id
-            }
-        }
-        InkLine()
-        LazyColumn(Modifier.weight(1f).background(Punk.Card), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-            items(filtered, key = { it.id }) { ex ->
-                val cat = catMap[ex.categoryId]
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(onClick = { onPick(ex.id) }, onLongClick = { toDelete = ex })
-                        .padding(vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(6.dp).height(32.dp).background(catColor(ex.categoryId)))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(ex.name.uppercase(), style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${cat?.name?.uppercase() ?: "—"} · ${ex.type.label}", style = T.tiny)
+        ScreenHeader(
+            "SELECT EXERCISE", null, onBack,
+            actions = { TextAction("+", { showNew = true }, style = T.display, color = Punk.Red) },
+            below = {
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    PunkField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "⌕ search ${exercises.size} exercises")
+                    Spacer(Modifier.height(4.dp))
+                    ChipRow(listOf("ALL") + categories.map { it.name.uppercase() }, selected = categories.indexOfFirst { it.id == catFilter } + 1) { i ->
+                        catFilter = if (i == 0) null else categories[i - 1].id
                     }
-                    Text("›", style = T.head)
                 }
-                DashLine()
+            },
+        )
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+            groups.forEach { (cat, list) ->
+                item(key = "h${cat?.id}") { SectionLabel("${cat?.name ?: "Other"} · ${list.size}", Modifier.padding(top = 6.dp)) }
+                items(list, key = { it.id }) { ex -> Column {
+                    if (list.first() != ex) Hairline()
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(onClick = { onPick(ex.id) }, onLongClick = { toDelete = ex })
+                            .padding(vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Dot(catColor(ex.categoryId))
+                        Spacer(Modifier.width(10.dp))
+                        Text(ex.name, style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(typeTag(ex.type), style = T.tiny.copy(color = Punk.Faint))
+                    }
+                } }
             }
             if (filtered.isEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("NO MATCH IN DATABASE", style = T.label)
+                        Text("No match in the library.", style = T.label)
                         Spacer(Modifier.height(10.dp))
                         PunkButton("+ CREATE \"${query.trim().uppercase()}\"", { showNew = true }, style = BtnStyle.SECONDARY)
                     }
                 }
             } else {
-                item { Hint("HOLD AN EXERCISE TO DELETE", Modifier.padding(vertical = 12.dp)) }
+                item { Hint("hold an exercise to delete it", Modifier.padding(vertical = 14.dp)) }
             }
         }
     }
@@ -127,27 +132,25 @@ private fun NewExerciseDialog(
     var type by remember { mutableStateOf(ExerciseType.WEIGHT_REPS) }
 
     PunkDialog("NEW EXERCISE", onDismiss) {
-        Text("NAME", style = T.tiny)
-        Spacer(Modifier.height(4.dp))
-        PunkField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "E.G. CABLE FLY")
-        Spacer(Modifier.height(12.dp))
-        Text("CATEGORY", style = T.tiny)
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("NAME", style = T.caps)
+        PunkField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "e.g. Cable fly")
+        Spacer(Modifier.height(14.dp))
+        Text("CATEGORY", style = T.caps)
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             categories.forEach { c ->
-                SlantTab(
+                BoxChip(
                     c.name.uppercase(), selected = newCat.isBlank() && catId == c.id, onClick = { catId = c.id; newCat = "" },
                     selBg = catColor(c.id), selFg = onColor(catColor(c.id)),
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        PunkField(newCat, { newCat = it }, Modifier.fillMaxWidth(), placeholder = "OR TYPE A NEW CATEGORY…")
-        Spacer(Modifier.height(12.dp))
-        Text("TRACKING TYPE", style = T.tiny)
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ExerciseType.entries.forEach { t -> SlantTab(t.label, selected = type == t, onClick = { type = t }) }
+        PunkField(newCat, { newCat = it }, Modifier.fillMaxWidth(), placeholder = "or type a new category")
+        Spacer(Modifier.height(14.dp))
+        Text("TRACKING TYPE", style = T.caps)
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ExerciseType.entries.forEach { t -> BoxChip(t.label, selected = type == t, onClick = { type = t }) }
         }
         Spacer(Modifier.height(16.dp))
         Row {
