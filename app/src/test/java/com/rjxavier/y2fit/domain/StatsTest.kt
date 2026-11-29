@@ -17,9 +17,24 @@ class StatsTest {
         assertEquals(0.0, e1rm(0.0, 5), 1e-9)
     }
 
-    @Test fun prSetIdsMarksFirstSetAndEachImprovement() {
-        val sets = listOf(set(1, 1, 100.0, 5), set(2, 1, 100.0, 5), set(3, 2, 90.0, 5), set(4, 3, 105.0, 5))
-        assertEquals(setOf(1L, 4L), prSetIds(sets, ExerciseType.WEIGHT_REPS))
+    @Test fun bestSetIdIsTheSingleAllTimeBest() {
+        val sets = listOf(set(1, 1, 100.0, 5), set(2, 1, 100.0, 5), set(3, 2, 90.0, 5), set(4, 3, 105.0, 5), set(5, 4, 95.0, 5))
+        assertEquals(4L, bestSetId(sets, ExerciseType.WEIGHT_REPS))
+    }
+
+    @Test fun bestSetIdKeepsTheEarliestOnATie() {
+        val sets = listOf(set(1, 1, 100.0, 5), set(2, 2, 100.0, 5))
+        assertEquals(1L, bestSetId(sets, ExerciseType.WEIGHT_REPS))
+        assertNull(bestSetId(emptyList(), ExerciseType.WEIGHT_REPS))
+    }
+
+    @Test fun bmiAndBands() {
+        assertEquals(24.74, bmi(78.4, 178.0)!!, 0.01)
+        assertNull(bmi(78.4, 0.0))
+        assertEquals("UNDERWEIGHT", bmiCategory(18.4))
+        assertEquals("HEALTHY", bmiCategory(18.5))
+        assertEquals("OVERWEIGHT", bmiCategory(25.0))
+        assertEquals("OBESE", bmiCategory(30.0))
     }
 
     @Test fun dailySeriesGroupsByDayAndDropsZeros() {

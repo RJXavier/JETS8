@@ -1,31 +1,25 @@
 package com.rjxavier.y2fit.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import com.rjxavier.y2fit.ui.theme.PillShape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rjxavier.y2fit.data.Exercise
 import com.rjxavier.y2fit.data.ExerciseType
 import com.rjxavier.y2fit.domain.*
 import com.rjxavier.y2fit.ui.components.*
+import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
-import com.rjxavier.y2fit.ui.theme.Y2K
 import com.rjxavier.y2fit.ui.theme.catColor
 import kotlinx.coroutines.launch
 
@@ -44,134 +38,132 @@ fun LogScreen(
     val scope = rememberCoroutineScope()
 
     val sets by remember(day) { app.repo.setsOnDay(day) }.collectAsState(initial = emptyList())
+    val allSets by app.repo.allSets.collectAsState(initial = emptyList())
     val exercises by app.repo.exercises.collectAsState(initial = emptyList())
     val categories by app.repo.categories.collectAsState(initial = emptyList())
     val exMap = remember(exercises) { exercises.associateBy { it.id } }
     val catMap = remember(categories) { categories.associateBy { it.id } }
     val grouped = remember(sets) { sets.groupBy { it.exerciseId }.entries.toList() }
+    // The ★ goes on each exercise's single all-time best set.
+    val bestIds = remember(allSets, exMap) {
+        allSets.groupBy { it.exerciseId }.mapNotNull { (id, s) ->
+            exMap[id]?.let { ex -> bestSetId(s, ex.type) }
+        }.toHashSet()
+    }
     var toClear by remember { mutableStateOf<Exercise?>(null) }
     val workoutDay by remember(day) { app.repo.workoutDay(day) }.collectAsState(initial = null)
     val workoutName = workoutDay?.name.orEmpty()
     var naming by remember { mutableStateOf(false) }
     var copying by remember { mutableStateOf(false) }
     var copyingToToday by remember { mutableStateOf(false) }
-    val isToday = day >= today()
+    var collapsed by rememberSaveable(day) { mutableStateOf(setOf<Long>()) }
+    val t = today()
+    val isToday = day >= t
 
     Column(Modifier.fillMaxSize()) {
-        AppTitleBar("TRAINING LOG", "01")
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SquareBtn("‹") { onDayChange(day - 1) }
-            Column(
-                Modifier.weight(1f).combinedClickable(onClick = onOpenCalendar, onLongClick = { onDayChange(today()) }),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(relativeDay(day), style = T.label.copy(color = if (day == today()) Y2K.Blue else Y2K.Pink))
-                Text(dayLabel(day), style = T.title, textAlign = TextAlign.Center)
-            }
-            SquareBtn("›", enabled = !isToday) { if (day < today()) onDayChange(day + 1) }
-        }
-        Box(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (workoutName.isNotBlank()) {
-                Row(
-                    Modifier.clip(PillShape).background(Y2K.TileBrush).border(1.dp, Color.White, PillShape)
-                        .clickable { naming = true }.padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Orb(Y2K.PinkGlow, 12.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(workoutName.uppercase(), style = T.holo.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(8.dp))
-                    Text("✎", style = T.label)
-                }
-            } else {
-                Y2KChip("✎ NAME THIS WORKOUT", selected = false, onClick = { naming = true })
-            }
-        }
-        if (!isToday) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Y2KChip("⟲ JUMP TO TODAY", selected = false, onClick = { onDayChange(today()) })
-            }
-        }
+        TitleBar("TRAINING LOG", "筋トレ")
 
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
+                StationSign(
+                    kicker = "${jpWeekday(day)} · ${relativeDay(day)}",
+                    title = dayLabel(day),
+                    prevLabel = stopLabel(day - 1),
+                    nextLabel = if (isToday) "" else stopLabel(day + 1),
+                    onPrev = { onDayChange(day - 1) },
+                    onNext = { if (day < t) onDayChange(day + 1) },
+                    nextEnabled = !isToday,
+                    kickerColor = if (isToday) Punk.Red else Punk.Blue,
+                    onTitleClick = onOpenCalendar,
+                    onTitleLongClick = { onDayChange(t) },
+                )
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (workoutName.isNotBlank()) {
+                        Sticker("${workoutName.uppercase()} ✎", Punk.Yellow, tilt = -2f, style = T.head, onClick = { naming = true })
+                    } else {
+                        Sticker("✎ NAME THIS WORKOUT", Punk.Card, tilt = -1f, onClick = { naming = true })
+                    }
+                    if (!isToday) {
+                        Spacer(Modifier.width(10.dp))
+                        Sticker("⟲ JUMP TO TODAY", Punk.Blue, tilt = 2f, onClick = { onDayChange(t) })
+                    }
+                }
+            }
+            item {
                 val volume = sets.sumOf { it.weightKg * it.reps }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("EXERCISES", grouped.size.toString(), Modifier.weight(1f))
-                    StatTile("SETS", sets.size.toString(), Modifier.weight(1f))
-                    StatTile("VOLUME", "${compact(u.w(volume))} ${u.wUnit}", Modifier.weight(1f), valueColor = Y2K.Blue)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LedTile("EXERCISES", grouped.size.toString(), Modifier.weight(1f))
+                    LedTile("SETS", sets.size.toString(), Modifier.weight(1f))
+                    LedTile("VOLUME", "${compact(u.w(volume))} ${u.wUnit}", Modifier.weight(1f))
                 }
             }
             if (sets.isEmpty()) {
                 item {
-                    Panel(title = "EMPTY LOG // NO DATA", code = "00") {
-                        Text("Nothing logged for this day yet.", style = T.body.copy(color = Y2K.Muted))
-                        Spacer(Modifier.height(14.dp))
-                        Y2KButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
+                    PunkCard(title = "NOTHING LOGGED YET", tape = true) {
+                        Text("Nothing logged for this day yet.", style = T.body.copy(color = Punk.Muted))
+                        Spacer(Modifier.height(12.dp))
+                        PunkButton("+ ADD EXERCISE", onAdd, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        Y2KButton(
-                            "⧉ COPY A WORKOUT",
-                            onClick = { copying = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            style = BtnStyle.GHOST,
-                        )
+                        PunkButton("⧉ COPY A WORKOUT", { copying = true }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
                     }
                 }
             }
             items(grouped, key = { it.key }) { entry ->
-                val ex = exMap[entry.key]
+                val exId = entry.key
+                val ex = exMap[exId]
                 val cat = ex?.let { catMap[it.categoryId] }
-                val accent = cat?.let { catColor(it.id) } ?: Y2K.Blue
-                Box(
-                    Modifier.combinedClickable(
-                        onClick = { onOpenExercise(entry.key) },
-                        onLongClick = { toClear = ex },
-                    ),
-                ) {
-                    Panel(title = ex?.name ?: "…", code = cat?.name ?: "", accent = accent) {
-                        val type = ex?.type ?: ExerciseType.WEIGHT_REPS
-                        entry.value.forEachIndexed { i, s -> SetRow(i + 1, s, type, u, isPr = false) }
-                        if (type == ExerciseType.WEIGHT_REPS) {
-                            Spacer(Modifier.height(4.dp))
-                            HLine()
-                            Spacer(Modifier.height(6.dp))
-                            val vol = entry.value.sumOf { it.weightKg * it.reps }
-                            val best = entry.value.maxOfOrNull { e1rm(it.weightKg, it.reps) } ?: 0.0
+                val type = ex?.type ?: ExerciseType.WEIGHT_REPS
+                val isCollapsed = exId in collapsed
+                val index = grouped.indexOf(entry)
+                Box(Modifier.combinedClickable(onClick = { onOpenExercise(exId) }, onLongClick = { toClear = ex })) {
+                    PunkCard(
+                        title = ex?.name ?: "…",
+                        tilt = if (index % 2 == 0) -0.6f else 0.5f,
+                        tape = index == 0,
+                        dim = isCollapsed,
+                        trailing = {
+                            if (cat != null) Sticker(cat.name.uppercase(), catColor(cat.id), tilt = if (index % 2 == 0) 4f else -4f)
                             Text(
-                                "VOL ${compact(u.w(vol))} ${u.wUnit}  //  TOP E1RM ${u.w(best).clean(1)} ${u.wUnit}",
-                                style = T.tiny.copy(color = Y2K.Muted),
+                                if (isCollapsed) "▸" else "▾",
+                                style = T.head.copy(fontSize = 18.sp),
+                                modifier = Modifier
+                                    .clickable { collapsed = if (isCollapsed) collapsed - exId else collapsed + exId }
+                                    .padding(start = 10.dp, end = 2.dp),
                             )
+                        },
+                    ) {
+                        if (isCollapsed) {
+                            val top = entry.value.maxByOrNull { prKey(it, type) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${entry.value.size} SETS" + (top?.let { " · TOP ${formatSet(it, type, u)}" } ?: ""),
+                                    style = T.label, modifier = Modifier.weight(1f),
+                                )
+                                if (entry.value.any { it.id in bestIds }) Star()
+                            }
+                        } else {
+                            entry.value.forEach { s -> SetRow(s, type, u, isBest = s.id in bestIds) }
                         }
                     }
                 }
             }
             if (sets.isNotEmpty()) {
-                item {
-                    Text(
-                        "TAP A CARD TO EDIT // HOLD TO REMOVE",
-                        style = T.tiny, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    )
-                }
+                item { Hint("TAP ▾ TO COLLAPSE · TAP A CARD TO EDIT · HOLD TO REMOVE") }
             }
         }
         if (sets.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Y2KButton("+ ADD EXERCISE", onAdd, Modifier.weight(2f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                PunkButton("+ ADD EXERCISE", onAdd, Modifier.weight(2f))
                 Spacer(Modifier.width(8.dp))
                 // On a past day (e.g. opened from the calendar) the useful copy is "repeat this workout today".
-                if (isToday) Y2KButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.GHOST)
-                else Y2KButton("⧉ TO TODAY", { copyingToToday = true }, Modifier.weight(1f), BtnStyle.GHOST)
+                if (isToday) PunkButton("⧉ COPY", { copying = true }, Modifier.weight(1f), BtnStyle.SECONDARY)
+                else PunkButton("⧉ TO TODAY", { copyingToToday = true }, Modifier.weight(1f), BtnStyle.SECONDARY)
             }
         }
     }
@@ -197,7 +189,6 @@ fun LogScreen(
             },
         )
     }
-
     if (copyingToToday) {
         val label = workoutName.ifBlank { shortDay(day) }
         ConfirmDialog(

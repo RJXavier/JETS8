@@ -12,14 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rjxavier.y2fit.domain.dayLabel
 import com.rjxavier.y2fit.ui.components.*
+import com.rjxavier.y2fit.ui.theme.BlobShape
+import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
-import com.rjxavier.y2fit.ui.theme.Y2K
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -42,47 +41,47 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val sessionsThisYear = trainedSet.count { it in yearStart..yearEnd }
 
     Column(Modifier.fillMaxSize()) {
-        AppTitleBar("CALENDAR", "02")
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Panel(title = "MONTH VIEW", code = ym.year.toString()) {
-                MonthGrid(
-                    month = ym,
-                    onMonthChange = { monthStr = it.toString() },
-                    trained = trainedSet,
-                    selectedDay = selectedDay,
-                    onPick = onPick,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Y2K.Aqua))
-                    Text(" TRAINED   ", style = T.tiny)
-                    Box(Modifier.size(10.dp).border(1.5.dp, Y2K.Pink, CircleShape))
-                    Text(" TODAY   ", style = T.tiny)
-                    Box(Modifier.size(10.dp).border(1.5.dp, Y2K.Violet, CircleShape))
-                    Text(" SELECTED", style = T.tiny)
+        TitleBar("CALENDAR", "カレンダー")
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().inked()) {
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
+                Column(Modifier.padding(10.dp)) {
+                    MonthGrid(
+                        month = ym,
+                        onMonthChange = { monthStr = it.toString() },
+                        trained = trainedSet,
+                        selectedDay = selectedDay,
+                        onPick = onPick,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).background(Punk.Red, BlobShape).border(1.5.dp, Punk.Ink, BlobShape))
+                        Text(" TRAINED   ", style = T.tiny)
+                        Box(Modifier.size(12.dp).border(3.dp, Punk.Yellow, CircleShape))
+                        Text(" TODAY   ", style = T.tiny)
+                        Box(Modifier.size(12.dp).border(2.dp, Punk.Ink, CircleShape))
+                        Text(" SELECTED", style = T.tiny)
+                    }
                 }
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Punk.Red))
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("THIS MONTH", "${monthDays.size}", Modifier.weight(1f), sub = "SESSIONS", valueColor = Y2K.Blue)
-                StatTile("${ym.year}", "$sessionsThisYear", Modifier.weight(1f), sub = "SESSIONS")
-                StatTile("ALL TIME", "${trainedSet.size}", Modifier.weight(1f), sub = "SESSIONS")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LedTile("THIS MONTH", "${monthDays.size}", Modifier.weight(1f), sub = "SESSIONS")
+                LedTile("${ym.year}", "$sessionsThisYear", Modifier.weight(1f), sub = "SESSIONS")
+                LedTile("ALL TIME", "${trainedSet.size}", Modifier.weight(1f), sub = "SESSIONS")
             }
-            Spacer(Modifier.height(12.dp))
-            Panel(title = "WORKOUTS THIS MONTH", code = "${monthDays.size}") {
-                if (monthDays.isEmpty()) Text("NO WORKOUTS LOGGED THIS MONTH", style = T.label.copy(color = Y2K.Faint))
+            PunkCard(title = "WORKOUTS THIS MONTH", tape = true) {
+                if (monthDays.isEmpty()) Text("NO WORKOUTS LOGGED THIS MONTH", style = T.label.copy(color = Punk.Faint))
                 monthDays.forEach { d ->
                     val sets = byDay[d].orEmpty()
                     Row(
-                        Modifier.fillMaxWidth().clickable { onPick(d) }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().clickable { onPick(d) }.padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Orb(Y2K.Aqua, 10.dp)
-                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 (nameMap[d] ?: "Unnamed workout").uppercase(),
-                                style = if (nameMap[d] != null) T.bodyBold else T.bodyBold.copy(color = Y2K.Faint),
+                                style = T.title.copy(color = if (nameMap[d] != null) Punk.Red else Punk.Faint),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             Text(
@@ -90,13 +89,12 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                                 style = T.tiny,
                             )
                         }
-                        Text("›", style = T.title.copy(color = Y2K.Blue))
+                        Text("›", style = T.head)
                     }
-                    HLine()
+                    DashLine()
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("TAP A DAY TO OPEN ITS LOG", style = T.tiny, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Hint("TAP A DAY TO OPEN ITS LOG")
         }
     }
 }

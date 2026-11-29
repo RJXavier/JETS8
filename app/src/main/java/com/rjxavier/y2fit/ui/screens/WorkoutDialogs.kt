@@ -11,7 +11,7 @@ import com.rjxavier.y2fit.domain.dayLabel
 import com.rjxavier.y2fit.domain.shortDay
 import com.rjxavier.y2fit.ui.components.*
 import com.rjxavier.y2fit.ui.theme.T
-import com.rjxavier.y2fit.ui.theme.Y2K
+import com.rjxavier.y2fit.ui.theme.Punk
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -26,26 +26,26 @@ private val NameSuggestions = listOf(
 @Composable
 fun NameWorkoutDialog(current: String, day: Long, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
-    Y2KDialog("NAME WORKOUT", onDismiss) {
+    PunkDialog("NAME WORKOUT", onDismiss) {
         Text(dayLabel(day), style = T.label)
         Spacer(Modifier.height(8.dp))
-        Y2KField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Chest Day")
+        PunkField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Chest Day")
         Spacer(Modifier.height(12.dp))
         Text("QUICK PICKS", style = T.tiny)
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            NameSuggestions.forEach { s -> Y2KChip(s.uppercase(), selected = name.equals(s, ignoreCase = true), onClick = { name = s }) }
+            NameSuggestions.forEach { s -> SlantTab(s.uppercase(), name.equals(s, ignoreCase = true), { name = s }) }
         }
         Spacer(Modifier.height(18.dp))
         Row {
             if (current.isNotBlank()) {
-                Y2KButton("CLEAR", { onSave("") }, Modifier.weight(1f), BtnStyle.GHOST)
+                PunkButton("CLEAR", { onSave("") }, Modifier.weight(1f), BtnStyle.SECONDARY)
                 Spacer(Modifier.width(8.dp))
             } else {
-                Y2KButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.GHOST)
+                PunkButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.SECONDARY)
                 Spacer(Modifier.width(8.dp))
             }
-            Y2KButton("SAVE", { onSave(name) }, Modifier.weight(1f), enabled = name.isNotBlank())
+            PunkButton("SAVE", { onSave(name) }, Modifier.weight(1f), enabled = name.isNotBlank())
         }
     }
 }
@@ -76,14 +76,14 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
         }
     }
 
-    Y2KDialog("COPY A WORKOUT", onDismiss) {
+    PunkDialog("COPY A WORKOUT", onDismiss) {
         Text("INTO ${dayLabel(targetDay)}", style = T.label)
         Spacer(Modifier.height(10.dp))
         if (trained.isEmpty()) {
-            Text("NO OTHER WORKOUTS LOGGED YET", style = T.label.copy(color = Y2K.Faint))
+            Text("NO OTHER WORKOUTS LOGGED YET", style = T.label.copy(color = Punk.Faint))
             Spacer(Modifier.height(14.dp))
-            Y2KButton("CLOSE", onDismiss, Modifier.fillMaxWidth(), BtnStyle.GHOST)
-            return@Y2KDialog
+            PunkButton("CLOSE", onDismiss, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
+            return@PunkDialog
         }
         if (recent.isNotEmpty()) {
             Text("RECENT", style = T.tiny)
@@ -111,9 +111,9 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
 
         val sel = selected
         val sets = sel?.let { byDay[it] }.orEmpty()
-        Panel(title = sel?.let { nameMap[it] ?: "Unnamed workout" } ?: "Select a workout", code = sel?.let { shortDay(it) }) {
+        PunkCard(title = sel?.let { (nameMap[it] ?: "Unnamed workout") + " · " + shortDay(it) } ?: "Select a workout") {
             if (sets.isEmpty()) {
-                Text("TAP A HIGHLIGHTED DAY", style = T.label.copy(color = Y2K.Faint))
+                Text("TAP A HIGHLIGHTED DAY", style = T.label.copy(color = Punk.Faint))
             } else {
                 val perEx = sets.groupBy { it.exerciseId }.entries.toList()
                 perEx.take(8).forEach { (exId, s) ->
@@ -122,7 +122,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
                             (exMap[exId]?.name ?: "—").uppercase(), style = T.body,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text("× ${s.size}", style = T.label.copy(color = Y2K.Blue))
+                        Text("× ${s.size}", style = T.label.copy(color = Punk.Red))
                     }
                 }
                 if (perEx.size > 8) Text("+ ${perEx.size - 8} MORE", style = T.tiny)
@@ -132,9 +132,9 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
         }
         Spacer(Modifier.height(16.dp))
         Row {
-            Y2KButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.GHOST)
+            PunkButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.SECONDARY)
             Spacer(Modifier.width(8.dp))
-            Y2KButton("COPY", { sel?.let(onCopy) }, Modifier.weight(1f), enabled = sets.isNotEmpty())
+            PunkButton("COPY", { sel?.let(onCopy) }, Modifier.weight(1f), enabled = sets.isNotEmpty())
         }
     }
 }

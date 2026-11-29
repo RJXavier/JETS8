@@ -21,15 +21,21 @@ class Prefs(context: Context) {
     private val _autoRest = MutableStateFlow(sp.getBoolean(K_AUTO_REST, true))
     val autoRest: StateFlow<Boolean> = _autoRest.asStateFlow()
 
+    /** Height for the BMI calculator, stored in centimetres. 0 = not set. */
+    private val _heightCm = MutableStateFlow(sp.getFloat(K_HEIGHT, 0f).toDouble())
+    val heightCm: StateFlow<Double> = _heightCm.asStateFlow()
+
     fun setImperial(v: Boolean) { sp.edit().putBoolean(K_IMPERIAL, v).apply(); _imperial.value = v }
     fun setWeightStep(v: Double) { sp.edit().putFloat(K_STEP, v.toFloat()).apply(); _weightStep.value = v }
     fun setRestSeconds(v: Int) { sp.edit().putInt(K_REST, v).apply(); _restSeconds.value = v }
     fun setAutoRest(v: Boolean) { sp.edit().putBoolean(K_AUTO_REST, v).apply(); _autoRest.value = v }
+    fun setHeightCm(v: Double) { sp.edit().putFloat(K_HEIGHT, v.toFloat()).apply(); _heightCm.value = v }
 
     private companion object {
         const val K_IMPERIAL = "imperial"
         const val K_STEP = "weight_step"
         const val K_REST = "rest_seconds"
         const val K_AUTO_REST = "auto_rest"
+        const val K_HEIGHT = "height_cm"
     }
 }

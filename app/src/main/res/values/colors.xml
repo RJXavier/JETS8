@@ -1,6 +1,7 @@
 <resources>
-    <color name="base">#FFEAF2FF</color>
-    <!-- Matches the top of the holographic background so the system splash blends in. -->
-    <color name="splash">#FFEAF6FF</color>
-    <color name="ic_launcher_background">#FFDDEBFF</color>
+    <!-- Cream "paper" behind the halftone pattern. -->
+    <color name="base">#FFEFE9DC</color>
+    <!-- Matches the paper so the system splash blends into the sticker splash. -->
+    <color name="splash">#FFEFE9DC</color>
+    <color name="ic_launcher_background">#FFFFD400</color>
 </resources>

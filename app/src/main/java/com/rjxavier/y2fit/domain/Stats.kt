@@ -83,18 +83,33 @@ fun prKey(s: WorkoutSet, type: ExerciseType): Double = when (type) {
     ExerciseType.TIME -> s.durationSec.toDouble()
 }
 
-/** IDs of sets that beat every earlier set at the time they were logged. Input must be chronological. */
-fun prSetIds(chronological: List<WorkoutSet>, type: ExerciseType): Set<Long> {
-    val ids = HashSet<Long>()
+/**
+ * The single all-time best set for one exercise (the earliest one, if several tie), or null if
+ * nothing scores above zero. Input must be chronological. This is the set that gets the ★.
+ */
+fun bestSetId(chronological: List<WorkoutSet>, type: ExerciseType): Long? {
+    var bestId: Long? = null
     var best = 0.0
     for (s in chronological) {
         val k = prKey(s, type)
         if (k > best + 1e-9) {
-            ids += s.id
+            bestId = s.id
             best = k
         }
     }
-    return ids
+    return bestId
+}
+
+/** Body-mass index from kilograms and centimetres, or null if either is missing. */
+fun bmi(weightKg: Double, heightCm: Double): Double? =
+    if (weightKg <= 0 || heightCm <= 0) null else weightKg / ((heightCm / 100) * (heightCm / 100))
+
+/** WHO adult BMI bands. */
+fun bmiCategory(bmi: Double): String = when {
+    bmi < 18.5 -> "UNDERWEIGHT"
+    bmi < 25.0 -> "HEALTHY"
+    bmi < 30.0 -> "OVERWEIGHT"
+    else -> "OBESE"
 }
 
 data class Summary(

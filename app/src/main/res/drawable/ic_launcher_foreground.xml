@@ -4,14 +4,22 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Glossy aqua orb -->
-    <path android:fillColor="#0A63E0" android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z" />
-    <path android:fillColor="#33B6FF" android:pathData="M54,29a25,25 0,1 1,0 50a25,25 0,1 1,0 -50z" />
-    <path android:fillColor="#9FEAFF" android:pathData="M54,31c-11,0 -20,6 -21,14c4,-3 12,-5 21,-5s17,2 21,5c-1,-8 -10,-14 -21,-14z" />
-    <!-- Chrome barbell -->
-    <path android:fillColor="#FFFFFF" android:pathData="M37,52.5h34v3h-34z" />
-    <path android:fillColor="#E6ECF5" android:pathData="M40,44h5v20h-5z" />
-    <path android:fillColor="#E6ECF5" android:pathData="M63,44h5v20h-5z" />
-    <path android:fillColor="#FF7AD9" android:pathData="M35.5,47.5h3.5v13h-3.5z" />
-    <path android:fillColor="#FF7AD9" android:pathData="M69,47.5h3.5v13h-3.5z" />
+    <!-- Cel-shaded barbell sticker on safety yellow, tilted like it was slapped on. -->
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-12">
+        <!-- hard shadow -->
+        <path android:fillColor="#111111" android:pathData="M33,53h46v6h-46z" />
+        <path android:fillColor="#111111" android:pathData="M36,42h9v26h-9z" />
+        <path android:fillColor="#111111" android:pathData="M67,42h9v26h-9z" />
+        <!-- bar -->
+        <path android:fillColor="#FFFFFF" android:strokeColor="#111111" android:strokeWidth="2"
+            android:pathData="M30,50.5h48v5h-48z" />
+        <!-- red plates with ink outlines -->
+        <path android:fillColor="#E10600" android:strokeColor="#111111" android:strokeWidth="2.5"
+            android:pathData="M33,39h9v28h-9z" />
+        <path android:fillColor="#E10600" android:strokeColor="#111111" android:strokeWidth="2.5"
+            android:pathData="M64,39h9v28h-9z" />
+        <!-- collars -->
+        <path android:fillColor="#111111" android:pathData="M27,48h4v10h-4z" />
+        <path android:fillColor="#111111" android:pathData="M75,48h4v10h-4z" />
+    </group>
 </vector>

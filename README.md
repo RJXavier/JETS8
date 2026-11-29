@@ -40,7 +40,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 ## Features
 
 **Tracking**
-- Daily training log with date navigation and a calendar jump. Logging stops at today, so workouts can't be entered for future dates.
+- Daily training log with date navigation and a calendar jump, and **collapsible exercise cards** that fold down to a one-line summary. Logging stops at today, so workouts can't be entered for future dates.
 - **Named workouts**: give each day's session a name such as "Chest & Tri Day" or "Push", typed in or picked from quick picks
 - **Copy any past workout**: pick a day from your recent workouts or a calendar, preview it, and copy all its sets (and its name) into the day you're on
 - Exercise library of about 55 seeded exercises in 8 categories, plus custom exercises and categories
@@ -48,10 +48,11 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 - Big −/+ steppers with a configurable weight increment. Inputs prefill from your last set.
 - Tap any set to edit or delete it, and add an optional note to each set
 - Previous-session reference panel: tap a set there to load its values
-- Rest timer that can auto-start after each set. It survives screen changes, offers ±15s and skip, and vibrates and beeps at zero.
+- Rest timer that can auto-start after each set. Pick 1:00, 1:30, 2:00 or 3:00, or set a **custom length** from 0:05 to 10:00. It survives screen changes, offers ±15s and skip, and vibrates and beeps at zero.
+- A note field that stays out of the way behind a "+ note" link
 
 **Progress**
-- Automatic personal-record detection (★PR), with a toast when you set a new one
+- A ★ marks each exercise's single all-time best set (with its estimated 1RM), and a toast pops when you beat it
 - Per-exercise **History**, **Graph** and **Records** tabs
 - Records: estimated 1RM (Epley), max weight, max reps, best session volume, a 1–12RM rep-max table, best pace and lifetime totals
 - Graphs for estimated 1RM, max weight, volume, reps, distance, time and pace over 1M, 3M, 6M, 1Y or ALL. Tap the chart to inspect points with a crosshair.
@@ -65,6 +66,7 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 **Body**
 - Body-weight log (one entry per day), a trend chart, 30-day change, low/high, and history with day-to-day deltas
+- **BMI calculator** from your latest weight and a saved height (cm or inches), with the WHO bands on a scale
 
 **System**
 - Metric/imperial toggle. Data is stored in metric and converted for display.
@@ -74,18 +76,18 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 ## Design
 
-Full Y2K / Frutiger-Aero look:
-- A pastel holographic backdrop with pink, cyan and lavender blooms
-- Frosted-glass cards with white rims and soft blue shadows
-- Glossy candy "bubble" buttons with a specular highlight: aqua for main actions, hot pink for destructive ones, brushed silver for secondary ones
-- Round brushed-metal −/+ and arrow buttons, and pill-shaped chips and tabs
-- Chrome-gradient **Orbitron** headings and logo, with **Rajdhani** for body text. Both fonts are bundled in `res/font`, so they work offline.
-- Charts sit on a dark "night" well, with a rainbow main line, glowing markers and a dashed pink comparison line
-- The rest timer is a dark LCD-style capsule with glowing digits and a holographic progress bar
-- An animated launch splash: a glossy aqua orb springs in, glass bubbles rise, and a chrome shine sweeps across "Y2Fit". The Android 12+ system splash is blanked so the app opens straight into it.
-- Three chrome bubbles with iridescent rims drift slowly behind every screen. They're animated in the draw phase only, so they don't cause recomposition.
+A Shibuya-punk / sticker-bomb look:
+- Cream paper with a fine halftone dot pattern behind every screen
+- Cel-shaded controls: flat fills, thick black outlines and hard offset shadows (no blur). Buttons press down into their shadow.
+- White cards that sit slightly tilted, some with a strip of tape, plus tilted stickers for categories, workout names and milestones
+- Angled, parallelogram tabs and chips, and a slanted bottom bar
+- Train-station-sign headers: the day (or month) big in the middle, red bars above and below, the neighbouring days on either side, and the weekday in Japanese
+- Black LED boards with yellow dot-matrix digits for stat tiles, number inputs, charts and the rest timer, whose progress bar fills with hazard tape
+- Hazard tape around Wipe All Logs
+- A sticker-slam launch splash. The Android 12+ system splash is blanked so the app opens straight into it.
+- Fonts: **Dela Gothic One** for headings, **Space Mono** for text and numbers, and **DotGothic16** for LED digits and Japanese labels. All are bundled in `res/font`, so they work offline.
 
-Fonts: Orbitron and Rajdhani are licensed under the SIL Open Font License 1.1.
+Fonts: Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Open Font License 1.1.
 
 ## Run it
 
@@ -107,8 +109,8 @@ app/src/main/java/com/rjxavier/y2fit/
 ├── timer/     RestTimer (app-wide coroutine timer)
 └── ui/
     ├── AppRoot.kt       navigation, bottom bar, rest-timer bar
-    ├── theme/           palette, gloss/chrome brushes, fonts, shapes
-    ├── components/      Panel, buttons, chips, fields, steppers, dialogs; Effects (splash, chrome bubbles)
+    ├── theme/           palette, fonts, slanted and blob shapes
+    ├── components/      cards, cel-shaded buttons, angled tabs, LED tiles and fields, station sign, stickers, dialogs, textures; splash
     ├── charts/          LineChart (multi-series, tap-to-inspect), BarChart
     └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings, MonthGrid, workout dialogs
 ```

@@ -17,9 +17,10 @@ import com.rjxavier.y2fit.data.Category
 import com.rjxavier.y2fit.data.Exercise
 import com.rjxavier.y2fit.data.ExerciseType
 import com.rjxavier.y2fit.ui.components.*
+import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
-import com.rjxavier.y2fit.ui.theme.Y2K
 import com.rjxavier.y2fit.ui.theme.catColor
+import com.rjxavier.y2fit.ui.theme.onColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -42,45 +43,47 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("SELECT EXERCISE", "DATABASE // ${exercises.size} ENTRIES", onBack) {
-            SquareBtn("+") { showNew = true }
+        ScreenHeader("SELECT EXERCISE", null, onBack) {
+            IconBtn("+") { showNew = true }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Y2KField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "SEARCH EXERCISES…")
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            PunkField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "SEARCH ${exercises.size} EXERCISES…")
+            Spacer(Modifier.height(8.dp))
             ChipRow(listOf("ALL") + categories.map { it.name.uppercase() }, selected = categories.indexOfFirst { it.id == catFilter } + 1) { i ->
                 catFilter = if (i == 0) null else categories[i - 1].id
             }
         }
-        HLine()
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        InkLine()
+        LazyColumn(Modifier.weight(1f).background(Punk.Card), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
             items(filtered, key = { it.id }) { ex ->
                 val cat = catMap[ex.categoryId]
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .combinedClickable(onClick = { onPick(ex.id) }, onLongClick = { toDelete = ex })
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.width(3.dp).height(30.dp).background(catColor(ex.categoryId)))
-                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.width(6.dp).height(32.dp).background(catColor(ex.categoryId)))
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(ex.name.uppercase(), style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${cat?.name?.uppercase() ?: "—"} // ${ex.type.label}", style = T.tiny)
+                        Text(ex.name.uppercase(), style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${cat?.name?.uppercase() ?: "—"} · ${ex.type.label}", style = T.tiny)
                     }
-                    Text("▶", style = T.label.copy(color = Y2K.Blue))
+                    Text("›", style = T.head)
                 }
-                HLine()
+                DashLine()
             }
             if (filtered.isEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("NO MATCH IN DATABASE", style = T.label)
                         Spacer(Modifier.height(10.dp))
-                        Y2KButton("+ CREATE \"${query.trim().uppercase()}\"", { showNew = true }, style = BtnStyle.GHOST)
+                        PunkButton("+ CREATE \"${query.trim().uppercase()}\"", { showNew = true }, style = BtnStyle.SECONDARY)
                     }
                 }
+            } else {
+                item { Hint("HOLD AN EXERCISE TO DELETE", Modifier.padding(vertical = 12.dp)) }
             }
         }
     }
@@ -123,31 +126,34 @@ private fun NewExerciseDialog(
     var newCat by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(ExerciseType.WEIGHT_REPS) }
 
-    Y2KDialog("NEW EXERCISE", onDismiss) {
-        Text("NAME", style = T.label)
-        Spacer(Modifier.height(6.dp))
-        Y2KField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "E.G. CABLE FLY")
-        Spacer(Modifier.height(14.dp))
-        Text("CATEGORY", style = T.label)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    PunkDialog("NEW EXERCISE", onDismiss) {
+        Text("NAME", style = T.tiny)
+        Spacer(Modifier.height(4.dp))
+        PunkField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "E.G. CABLE FLY")
+        Spacer(Modifier.height(12.dp))
+        Text("CATEGORY", style = T.tiny)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             categories.forEach { c ->
-                Y2KChip(c.name.uppercase(), selected = newCat.isBlank() && catId == c.id, onClick = { catId = c.id; newCat = "" }, color = catColor(c.id))
+                SlantTab(
+                    c.name.uppercase(), selected = newCat.isBlank() && catId == c.id, onClick = { catId = c.id; newCat = "" },
+                    selBg = catColor(c.id), selFg = onColor(catColor(c.id)),
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
-        Y2KField(newCat, { newCat = it }, Modifier.fillMaxWidth(), placeholder = "OR TYPE A NEW CATEGORY…")
-        Spacer(Modifier.height(14.dp))
-        Text("TRACKING TYPE", style = T.label)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ExerciseType.entries.forEach { t -> Y2KChip(t.label, selected = type == t, onClick = { type = t }) }
+        PunkField(newCat, { newCat = it }, Modifier.fillMaxWidth(), placeholder = "OR TYPE A NEW CATEGORY…")
+        Spacer(Modifier.height(12.dp))
+        Text("TRACKING TYPE", style = T.tiny)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ExerciseType.entries.forEach { t -> SlantTab(t.label, selected = type == t, onClick = { type = t }) }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Row {
-            Y2KButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.GHOST)
+            PunkButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.SECONDARY)
             Spacer(Modifier.width(8.dp))
-            Y2KButton(
+            PunkButton(
                 "CREATE",
                 { onCreate(name.trim(), catId, newCat.trim(), type) },
                 Modifier.weight(1f),

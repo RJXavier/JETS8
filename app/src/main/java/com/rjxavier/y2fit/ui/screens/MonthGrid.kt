@@ -10,24 +10,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.y2fit.domain.today
-import com.rjxavier.y2fit.ui.components.SquareBtn
-import com.rjxavier.y2fit.ui.components.glossHighlight
+import com.rjxavier.y2fit.ui.components.IconBtn
+import com.rjxavier.y2fit.ui.theme.BlobShape
+import com.rjxavier.y2fit.ui.theme.Punk
 import com.rjxavier.y2fit.ui.theme.T
-import com.rjxavier.y2fit.ui.theme.Y2K
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val JP_MONTHS = listOf("一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月")
+
 /**
- * Monday-first month grid with ‹ › navigation. Days after today can't be picked,
+ * Monday-first month grid under a station-sign style month header. Trained days are red marker
+ * blobs, today has a yellow ring, the selected day an ink ring. Future days can't be picked,
  * and you can't page past the current month.
  */
 @Composable
@@ -48,20 +47,23 @@ fun MonthGrid(
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SquareBtn("‹") { onMonthChange(month.minusMonths(1)) }
-            Text(
-                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)).uppercase(Locale.ENGLISH),
-                style = T.title, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-            )
-            SquareBtn("›", enabled = month < thisMonth) { onMonthChange(month.plusMonths(1)) }
+            IconBtn("‹") { onMonthChange(month.minusMonths(1)) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(JP_MONTHS[month.monthValue - 1], style = T.jp.copy(color = Punk.Red, fontSize = 12.sp))
+                Text(
+                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)).uppercase(Locale.ENGLISH),
+                    style = T.head,
+                )
+            }
+            IconBtn("›", enabled = month < thisMonth) { onMonthChange(month.plusMonths(1)) }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row {
             listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU").forEach {
-                Text(it, style = T.tiny.copy(color = Y2K.Muted), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                Text(it, style = T.chip.copy(color = Punk.Muted), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         for (r in 0 until rows) {
             Row {
                 for (c in 0 until 7) {
@@ -98,19 +100,17 @@ private fun DayCell(
     Box(
         modifier
             .aspectRatio(1f)
-            .padding(2.dp)
             .alpha(if (enabled) 1f else 0.35f)
-            .clip(CircleShape)
-            .background(if (trained) Y2K.gloss(Y2K.Aqua) else SolidColor(Color.White.copy(alpha = 0.55f)))
-            .border(
-                if (isToday || isSelected) 2.dp else 1.dp,
-                if (isSelected) Y2K.Violet else if (isToday) Y2K.Pink else Color.White,
-                CircleShape,
-            )
-            .then(if (trained) Modifier.glossHighlight(0.5f) else Modifier)
+            .then(if (isSelected) Modifier.border(2.5.dp, Punk.Ink, CircleShape) else Modifier)
+            .padding(3.dp)
+            .then(if (isToday) Modifier.border(3.dp, Punk.Yellow, CircleShape).padding(1.dp) else Modifier)
+            .then(if (trained) Modifier.background(Punk.Red, BlobShape).border(2.dp, Punk.Ink, BlobShape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(dayNum.toString(), style = T.bodyBold.copy(fontSize = 13.sp, color = if (trained) Y2K.Snow else Y2K.Ink))
+        Text(
+            dayNum.toString(),
+            style = (if (trained) T.chip else T.body).copy(fontSize = 13.sp, color = if (trained) Punk.White else Punk.Ink),
+        )
     }
 }
