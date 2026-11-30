@@ -41,7 +41,9 @@ fun LogScreen(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val sets by remember(day) { app.repo.setsOnDay(day) }.collectAsState(initial = emptyList())
+    // Null until the day's sets arrive, so the empty card doesn't flash on every day change.
+    val loadedSets by remember(day) { app.repo.setsOnDay(day) }.collectAsState(initial = null)
+    val sets = loadedSets.orEmpty()
     val allSets by app.repo.allSets.collectAsState(initial = emptyList())
     val exercises by app.repo.exercises.collectAsState(initial = emptyList())
     val categories by app.repo.categories.collectAsState(initial = emptyList())
@@ -102,7 +104,7 @@ fun LogScreen(
                     }
                 }
             }
-            if (sets.isEmpty()) {
+            if (loadedSets?.isEmpty() == true) {
                 item {
                     PunkCard(title = "Nothing logged yet") {
                         Text("Add an exercise, or copy a past workout into this day.", style = T.label)
@@ -189,9 +191,11 @@ fun LogScreen(
     }
     if (copyingToToday) {
         val label = workoutName.ifBlank { shortDay(day) }
+        val alreadyToday = allSets.count { it.epochDay == today() }
         ConfirmDialog(
             title = "COPY TO TODAY",
-            message = "Copy ${sets.size} sets from $label into today's log?",
+            message = "Copy ${sets.size} sets from $label into today's log?" +
+                if (alreadyToday > 0) " Today already has $alreadyToday sets; these are added on top." else "",
             confirmText = "COPY",
             onConfirm = {
                 copyingToToday = false

@@ -9,7 +9,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.data.Category
 import com.rjxavier.jets8.data.Exercise
 import com.rjxavier.jets8.data.ExerciseType
@@ -19,9 +23,10 @@ import com.rjxavier.jets8.ui.charts.BarChart
 import com.rjxavier.jets8.ui.charts.ChartSeries
 import com.rjxavier.jets8.ui.charts.LineChart
 import com.rjxavier.jets8.ui.components.*
-import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.Punk
+import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.catColor
+import com.rjxavier.jets8.ui.theme.onPage
 
 @Composable
 fun ProgressScreen() {
@@ -123,20 +128,41 @@ private fun OverviewPanel(all: List<WorkoutSet>, u: Units) {
         while (w in weeks) { n++; w -= 7 }
         n
     }
+    // Longest run of consecutive trained weeks, to say whether the current streak is a best.
+    val bestStreak = remember(days) {
+        val weeks = days.map { weekStart(it) }.sorted().distinct()
+        var best = 0
+        var run = 0
+        var prev: Long? = null
+        for (w in weeks) {
+            run = if (prev != null && w - prev == 7L) run + 1 else 1
+            best = maxOf(best, run)
+            prev = w
+        }
+        best
+    }
     val (d1, c1) = deltaText(s30.toDouble(), p30.toDouble())
     val (d2, c2) = deltaText(v30, vp)
     val (d3, c3) = deltaText(last30.size.toDouble(), prev30.size.toDouble())
+    val streakNote = when {
+        streak == 0 -> "—"
+        streak >= bestStreak -> "best yet"
+        else -> "best $bestStreak"
+    }
 
     Column {
-        Row {
-            BigStat("LAST 30D", "$s30", Modifier.weight(1f), sub = "sessions · $d1", subColor = c1)
-            BigStat("VOLUME 30D", compact(u.w(v30)), Modifier.weight(1f), sub = "${u.wUnit} · $d2", subColor = c2)
-            BigStat("STREAK", "$streak", Modifier.weight(1f), sub = if (streak == 1) "week" else "weeks")
+        // Three equal columns, each label · number · unit · change, so the numbers line up.
+        Row(Modifier.fillMaxWidth().inked().height(IntrinsicSize.Min)) {
+            HeadlineStat("SESSIONS", "$s30", "last 30 days", d1, c1, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Punk.Hair))
+            HeadlineStat("VOLUME", compact(u.w(v30)), "${u.wUnit} · 30 days", d2, c2, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Punk.Hair))
+            HeadlineStat("STREAK", "$streak", if (streak == 1) "week" else "weeks", streakNote, Punk.Muted, Modifier.weight(1f))
         }
         Spacer(Modifier.height(6.dp))
         Row {
-            Text("${days.size} sessions all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Faint))
-            Text(d3, style = T.tiny.copy(color = c3))
+            Text("${days.size} all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Muted).onPage())
+            Text(d3, style = T.tiny.copy(color = c3).onPage())
         }
     }
 }
@@ -199,6 +225,18 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             }
             Spacer(Modifier.height(4.dp))
         }
+    }
+}
+
+@Composable
+private fun HeadlineStat(label: String, value: String, unit: String, change: String, changeColor: Color, modifier: Modifier) {
+    Column(modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+        Text(label, style = T.caps, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = T.display.copy(fontSize = 22.sp), maxLines = 1)
+        Text(unit, style = T.tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(3.dp))
+        Text(change, style = T.tiny.copy(color = changeColor, fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
 

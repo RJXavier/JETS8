@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -30,8 +32,8 @@ object Punk {
     val Quiet = Color(0xFFD3CCBF)
     val Card = Color(0xFFFFFFFF)
     val Ink = Color(0xFF111111)
-    val Muted = Color(0xFF6B665C)
-    val Faint = Color(0xFF9A958B)
+    val Muted = Color(0xFF5C574E)
+    val Faint = Color(0xFF7A756B)
     val White = Color(0xFFFFFFFF)
 
     // stickers
@@ -67,11 +69,17 @@ object T {
     val bodyBold = TextStyle(color = Punk.Ink, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     val label = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp)
     /** Small letter-spaced caption used for section labels. */
-    val caps = TextStyle(color = Punk.Faint, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 11.sp, letterSpacing = 1.4.sp)
+    val caps = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.4.sp)
     val tiny = TextStyle(color = Punk.Muted, fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 11.sp)
     val led = TextStyle(color = Punk.Led, fontFamily = Dot, fontSize = 24.sp, letterSpacing = 1.sp)
     val jp = TextStyle(color = Punk.Ink, fontFamily = Dot, fontSize = 13.sp)
 }
+
+/**
+ * For text that sits straight on the page (not inside a card): a soft paper-coloured edge keeps
+ * it readable over the street print behind.
+ */
+fun TextStyle.onPage(): TextStyle = copy(shadow = Shadow(Punk.Screen, Offset.Zero, 12f))
 
 private val CatPalette = listOf(
     Punk.Red, Punk.Blue, Punk.Pink, Punk.Yellow, Punk.Orange, Punk.Green, Punk.Violet, Punk.Ink,
@@ -87,7 +95,7 @@ fun Jets8Theme(content: @Composable () -> Unit) {
     val scheme = lightColorScheme(
         primary = Punk.Red, onPrimary = Punk.White,
         secondary = Punk.Yellow, onSecondary = Punk.Ink,
-        background = Punk.Paper, onBackground = Punk.Ink,
+        background = Punk.Screen, onBackground = Punk.Ink,
         surface = Punk.Card, onSurface = Punk.Ink,
         surfaceVariant = Punk.PaperDim, onSurfaceVariant = Punk.Muted,
         outline = Punk.Ink, error = Punk.Red,

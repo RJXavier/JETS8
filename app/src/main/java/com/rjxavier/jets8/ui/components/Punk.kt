@@ -35,9 +35,9 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.onColor
+import com.rjxavier.jets8.ui.theme.onPage
 import kotlin.math.roundToInt
 
 // ───────────────────────── textures
@@ -192,12 +193,12 @@ fun Star(size: Int = 14) {
 
 /** Letter-spaced section caption above a card, with optional trailing text. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null, color: Color = Punk.Faint, onTrailing: (() -> Unit)? = null) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null, color: Color = Punk.Muted, onTrailing: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), style = T.caps.copy(color = color), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text.uppercase(), style = T.caps.copy(color = color).onPage(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (trailing != null) {
             Text(
-                trailing, style = T.tiny.copy(color = Punk.Faint),
+                trailing, style = T.tiny.copy(color = Punk.Muted).onPage(),
                 modifier = if (onTrailing != null) Modifier.clickable(onClick = onTrailing) else Modifier,
             )
         }
@@ -454,15 +455,24 @@ fun BoxChip(text: String, selected: Boolean, onClick: () -> Unit, selBg: Color =
     ) { Text(text, style = T.chip.copy(color = if (selected) selFg else Punk.Ink), maxLines = 1) }
 }
 
-/** Joined segmented toggle, e.g. KG | LB. It fills the width it's given; every segment is the same size. */
+/**
+ * Joined segmented toggle, e.g. KG | LB. It fills the width it's given; segments are equal
+ * unless [weights] gives some a bigger share (e.g. a wider CUSTOM).
+ */
 @Composable
-fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun Segmented(
+    options: List<String>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    weights: List<Float>? = null,
+    onSelect: (Int) -> Unit,
+) {
     Row(modifier.fillMaxWidth().height(Ctl.Small).border(1.5.dp, Punk.Ink)) {
         options.forEachIndexed { i, o ->
             if (i > 0) Box(Modifier.width(1.5.dp).fillMaxHeight().background(Punk.Ink))
             Box(
                 Modifier
-                    .weight(1f)
+                    .weight(weights?.getOrNull(i) ?: 1f)
                     .fillMaxHeight()
                     .background(if (i == selected) Punk.Ink else Punk.Card)
                     .clickable { onSelect(i) },
@@ -561,16 +571,6 @@ fun LedStrip(text: String, modifier: Modifier = Modifier, fontSize: Int = 15) {
     }
 }
 
-/** Plain headline number with a caption above and an optional coloured line below. */
-@Composable
-fun BigStat(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = Punk.Faint, size: Int = 22) {
-    Column(modifier) {
-        Text(label.uppercase(), style = T.caps, maxLines = 1)
-        Text(value, style = T.display.copy(fontSize = size.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (sub != null) Text(sub, style = T.tiny.copy(color = subColor), maxLines = 1)
-    }
-}
-
 /** Two-column settings-style row: label on the left, control on the right. */
 @Composable
 fun KeyValueRow(label: String, onClick: (() -> Unit)? = null, value: @Composable RowScope.() -> Unit) {
@@ -595,7 +595,7 @@ fun ToggleRow(label: String, options: List<String>, selected: Int, onSelect: (In
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = T.tiny.copy(color = Punk.Faint), modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Text(text, style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 @Composable

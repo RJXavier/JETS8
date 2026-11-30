@@ -21,6 +21,7 @@ import com.rjxavier.jets8.ui.charts.LineChart
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
+import com.rjxavier.jets8.ui.theme.onPage
 import kotlinx.coroutines.launch
 
 private const val CM_PER_IN = 2.54
@@ -39,6 +40,15 @@ fun BodyScreen() {
     var primed by rememberSaveable { mutableStateOf(false) }
     var range by rememberSaveable { mutableStateOf(Range.M3) }
     var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
+
+    // The typed number is in the unit shown; convert it if the unit changes in Settings.
+    var inputImperial by rememberSaveable { mutableStateOf(u.imperial) }
+    LaunchedEffect(u.imperial) {
+        if (inputImperial != u.imperial) {
+            input.toDoubleOrNull()?.let { input = u.w(Units(inputImperial).toKg(it)).clean(1) }
+            inputImperial = u.imperial
+        }
+    }
 
     LaunchedEffect(entries) {
         if (!primed && entries.isNotEmpty()) {
@@ -75,13 +85,13 @@ fun BodyScreen() {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("30 DAYS", style = T.caps)
-                                Text(signed(change), style = T.head.copy(color = if (change < 0) Punk.Red else Punk.Ink))
+                                Text(signed(change), style = T.head)
                             }
                         }
                         Text(
                             "low ${u.w(entries.minOf { it.weightKg }).clean(1)} · high ${u.w(entries.maxOf { it.weightKg }).clean(1)}" +
                                 (bmiValue?.let { " · BMI ${it.clean(1)}" } ?: ""),
-                            style = T.tiny.copy(color = Punk.Muted),
+                            style = T.tiny.copy(color = Punk.Muted).onPage(),
                         )
                     }
                 }
@@ -114,18 +124,17 @@ fun BodyScreen() {
                                 if (i > 0) Hairline()
                                 val prev = history.getOrNull(i + 1)
                                 val d = prev?.let { u.w(e.weightKg) - u.w(it.weightKg) }
-                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(dayLabel(e.epochDay), style = T.tiny, modifier = Modifier.weight(1f))
                                     Text("${u.w(e.weightKg).clean(1)} ${u.wUnit}", style = T.bodyBold)
                                     Text(
                                         d?.let { signed(it) } ?: "",
-                                        style = T.tiny.copy(color = if (d != null && d < 0) Punk.Red else Punk.Faint),
+                                        style = T.tiny.copy(color = Punk.Faint),
                                         modifier = Modifier.width(50.dp), textAlign = TextAlign.End,
                                     )
-                                    Text(
-                                        "✕", style = T.chip.copy(color = Punk.Faint),
-                                        modifier = Modifier.clickable { toDelete = e }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
-                                    )
+                                    Box(Modifier.size(Ctl.Height).clickable { toDelete = e }, contentAlignment = Alignment.CenterEnd) {
+                                        Text("✕", style = T.chip.copy(color = Punk.Faint), modifier = Modifier.padding(end = 2.dp))
+                                    }
                                 }
                             }
                         }

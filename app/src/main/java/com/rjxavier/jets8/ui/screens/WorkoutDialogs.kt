@@ -77,6 +77,8 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
 
     PunkDialog("COPY A WORKOUT", onDismiss) {
         Text("INTO ${dayLabel(targetDay)}", style = T.caps)
+        val already = remember(allSets, targetDay) { allSets.count { it.epochDay == targetDay } }
+        if (already > 0) Text("This day already has $already sets; copied sets are added on top.", style = T.tiny.copy(color = Punk.Red))
         Spacer(Modifier.height(10.dp))
         if (trained.isEmpty()) {
             Text("No other workouts logged yet.", style = T.label)

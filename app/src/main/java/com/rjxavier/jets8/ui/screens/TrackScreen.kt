@@ -10,12 +10,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.data.Exercise
@@ -26,25 +28,32 @@ import com.rjxavier.jets8.timer.RestTimer
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
+import com.rjxavier.jets8.ui.theme.onPage
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
 fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
     val app = rememberApp()
-    val exercise by remember(exerciseId) { app.repo.exercise(exerciseId) }.collectAsState(initial = null)
+    // (loaded, exercise): a deleted exercise loads as null and must not read as "still loading".
+    val exState by remember(exerciseId) { app.repo.exercise(exerciseId).map { true to it } }.collectAsState(initial = false to null)
     val allSets by remember(exerciseId) { app.repo.setsForExercise(exerciseId) }.collectAsState(initial = emptyList())
     val categories by app.repo.categories.collectAsState(initial = emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val ex = exercise
+    val (loaded, ex) = exState
+    // Each tab keeps its own saved state, so typed inputs survive a trip to HISTORY and back.
+    val tabStates = rememberSaveableStateHolder()
     val catName = categories.firstOrNull { it.id == ex?.categoryId }?.name ?: ""
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = ex?.name ?: "LOADING…", subtitle = "$catName · ${dayLabel(day)}", onBack = onBack,
+            title = ex?.name ?: if (loaded) "EXERCISE NOT FOUND" else "LOADING…",
+            subtitle = if (ex != null) "$catName · ${dayLabel(day)}" else dayLabel(day), onBack = onBack,
             below = { UnderlineTabs(listOf("TRACK", "HISTORY", "GRAPH", "RECORDS"), tab) { tab = it } },
         )
         if (ex != null) {
             Crossfade(targetState = tab, animationSpec = tween(160), label = "tab") { t ->
+                tabStates.SaveableStateProvider(t) {
                 when (t) {
                     0 -> TrackTab(ex, day, allSets)
                     1 -> HistoryTab(ex, allSets)
@@ -53,7 +62,10 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
                     }
                     else -> RecordsTab(ex, allSets)
                 }
+                }
             }
+        } else if (loaded) {
+            EmptyState("NOT FOUND", "This exercise was deleted. Go back to pick another.")
         }
     }
 }
@@ -86,6 +98,17 @@ private fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>) {
     var showNote by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableLongStateOf(-1L) }
     var primed by rememberSaveable { mutableStateOf(false) }
+    // Typed numbers are in the unit shown; if the unit changes in Settings, convert them so a
+    // save doesn't read 80 kg as 80 lb.
+    var inputImperial by rememberSaveable { mutableStateOf(u.imperial) }
+    LaunchedEffect(u.imperial) {
+        if (inputImperial != u.imperial) {
+            val old = Units(inputImperial)
+            weight.toDoubleOrNull()?.let { weight = u.w(old.toKg(it)).clean() }
+            dist.toDoubleOrNull()?.let { dist = u.d(old.toKm(it)).clean() }
+            inputImperial = u.imperial
+        }
+    }
 
     fun fill(s: WorkoutSet) {
         weight = if (s.weightKg > 0) u.w(s.weightKg).clean() else ""
@@ -265,12 +288,12 @@ private fun TimeInputs(mins: String, secs: String, onMins: (String) -> Unit, onS
     Column(modifier) {
         Text("TIME · MIN : SEC", style = T.caps)
         Spacer(Modifier.height(3.dp))
-        Row(Modifier.fillMaxWidth().inked(fill = Punk.Ink), verticalAlignment = Alignment.CenterVertically) {
-            PunkField(mins, { onMins(it.filter(Char::isDigit).take(4)) }, Modifier.weight(1f), "MM", KeyboardType.Number, center = true, led = true, big = true)
+        Row(Modifier.fillMaxWidth().inked(fill = Punk.Ink).height(Ctl.Height), verticalAlignment = Alignment.CenterVertically) {
+            PunkField(mins, { onMins(it.filter(Char::isDigit).take(4)) }, Modifier.weight(1f).fillMaxHeight(), "MM", KeyboardType.Number, center = true, led = true, big = true)
             Text(":", style = T.led.copy(fontSize = 24.sp))
             PunkField(
                 secs, { v -> onSecs(v.filter(Char::isDigit).take(2).let { if ((it.toIntOrNull() ?: 0) > 59) "59" else it }) },
-                Modifier.weight(1f), "SS", KeyboardType.Number, center = true, led = true, big = true,
+                Modifier.weight(1f).fillMaxHeight(), "SS", KeyboardType.Number, center = true, led = true, big = true,
             )
         }
     }
@@ -357,12 +380,12 @@ private fun RecordsTab(ex: Exercise, allSets: List<WorkoutSet>) {
 
     LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(bests.chunked(2)) { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (label, value, detail) ->
-                    Column(Modifier.weight(1f).inked().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight().inked().padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Text(label, style = T.caps)
                         Text(value, style = T.display.copy(fontSize = 20.sp), maxLines = 1)
-                        Text(detail, style = T.tiny.copy(color = Punk.Faint), maxLines = 1)
+                        Text(detail, style = T.tiny.copy(color = Punk.Faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -402,7 +425,7 @@ private fun RecordsTab(ex: Exercise, allSets: List<WorkoutSet>) {
                     }
                 }
                 LedStrip(parts.joinToString(" · "), Modifier.fillMaxWidth(), fontSize = 14)
-                Text("first logged ${dayLabel(allSets.first().epochDay)}", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 6.dp))
+                Text("first logged ${dayLabel(allSets.first().epochDay)}", style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = Modifier.padding(top = 6.dp))
             }
         }
     }

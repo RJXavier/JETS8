@@ -17,12 +17,13 @@ import com.rjxavier.jets8.domain.parseHms
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
+import com.rjxavier.jets8.ui.theme.onPage
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private const val REST_MIN = 5
 private const val REST_MAX = 600
-private val REST_PRESETS = listOf(60, 90, 120, 180)
+private val REST_PRESETS = listOf(60, 90, 120)
 
 @Composable
 fun SettingsScreen() {
@@ -65,7 +66,7 @@ fun SettingsScreen() {
     val steps = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "SETTINGS", jp = "設定")
+        AppHeader(section = "SYS", jp = "設定")
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
             SectionLabel("UNITS")
             PunkCard {
@@ -82,6 +83,8 @@ fun SettingsScreen() {
                     REST_PRESETS.map { fmtDuration(it) } + "CUSTOM",
                     if (custom) REST_PRESETS.size else REST_PRESETS.indexOf(rest).coerceAtLeast(0),
                     Modifier.fillMaxWidth(),
+                    // CUSTOM gets twice the room of each preset.
+                    weights = REST_PRESETS.map { 1f } + 2f,
                 ) { i ->
                     if (i == REST_PRESETS.size) custom = true
                     else { custom = false; app.prefs.setRestSeconds(REST_PRESETS[i]) }
@@ -117,9 +120,9 @@ fun SettingsScreen() {
                 Logo(fontSize = 12)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "The only gym tracker you need." + " No account, no ads, no permissions." +
+                    "The only gym tracker you need." + " No account, no ads, no tracking." +
                         " All Punk. No Corpo.",
-                    style = T.tiny.copy(color = Punk.Faint),
+                    style = T.tiny.copy(color = Punk.Muted).onPage(),
                 )
             }
         }

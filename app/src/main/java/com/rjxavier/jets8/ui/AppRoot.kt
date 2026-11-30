@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -35,9 +36,11 @@ import com.rjxavier.jets8.domain.today
 import com.rjxavier.jets8.timer.RestTimer
 import com.rjxavier.jets8.ui.components.Ctl
 import com.rjxavier.jets8.ui.components.InkLine
-import com.rjxavier.jets8.ui.components.slantUnderline
-import com.rjxavier.jets8.ui.components.underlineProgress
 import com.rjxavier.jets8.ui.components.SplashScreen
+import com.rjxavier.jets8.ui.components.StreetPrint
+import com.rjxavier.jets8.ui.components.slantUnderline
+import com.rjxavier.jets8.ui.components.streetSlice
+import com.rjxavier.jets8.ui.components.underlineProgress
 import com.rjxavier.jets8.ui.screens.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
@@ -58,6 +61,18 @@ fun AppRoot() {
     val nav = rememberNavController()
     var selectedDay by rememberSaveable { mutableLongStateOf(today()) }
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    // Roll "today" over at midnight: if you were looking at today, follow it to the new day.
+    var knownToday by rememberSaveable { mutableLongStateOf(today()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = today()
+            if (now != knownToday) {
+                if (selectedDay == knownToday) selectedDay = now
+                knownToday = now
+            }
+            delay(30_000)
+        }
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showBottom = Tab.entries.any { it.route == route }
@@ -66,6 +81,9 @@ fun AppRoot() {
 
     CompositionLocalProvider(LocalUnits provides units) {
         Box(Modifier.fillMaxSize().background(Punk.Screen)) {
+            // The faint street print sits behind everything at a fixed size, so it doesn't shift
+            // when the rest bar or bottom bar comes and goes; it pans to each tab's slice.
+            StreetPrint(streetSlice(route), Modifier.safeDrawingPadding())
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
                     // Quick fades between screens; pushed screens also nudge in from the side.

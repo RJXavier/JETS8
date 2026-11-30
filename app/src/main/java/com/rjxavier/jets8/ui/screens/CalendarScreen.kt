@@ -15,6 +15,7 @@ import com.rjxavier.jets8.domain.today
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
+import com.rjxavier.jets8.ui.theme.onPage
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -27,6 +28,12 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val trainedSet = remember(byDay) { byDay.keys.toHashSet() }
     val nameMap = remember(names) { names.associate { it.epochDay to it.name } }
     var monthStr by rememberSaveable { mutableStateOf(YearMonth.from(LocalDate.ofEpochDay(selectedDay)).toString()) }
+    // Jump to the selected day's month whenever the day changes elsewhere (e.g. paging on Log).
+    var monthFor by rememberSaveable { mutableLongStateOf(selectedDay) }
+    if (monthFor != selectedDay) {
+        monthFor = selectedDay
+        monthStr = YearMonth.from(LocalDate.ofEpochDay(selectedDay)).toString()
+    }
     val ym = YearMonth.parse(monthStr)
     val thisMonth = YearMonth.from(LocalDate.ofEpochDay(today()))
 
@@ -38,7 +45,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val sessionsThisYear = trainedSet.count { it in yearStart..yearEnd }
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "CALENDAR", jp = "カレンダー") {
+        AppHeader(section = "CAL", jp = "カレンダー") {
             HeaderNav(
                 kicker = "${jpMonth(ym)} · ${monthDays.size} sessions",
                 title = monthTitle(ym),
@@ -58,7 +65,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
             )
             Text(
                 "$sessionsThisYear in ${ym.year} · ${trainedSet.size} all time",
-                style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
             )
             SectionLabel("THIS MONTH")
             PunkCard {
