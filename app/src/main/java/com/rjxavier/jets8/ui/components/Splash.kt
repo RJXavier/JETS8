@@ -2,7 +2,6 @@ package com.rjxavier.jets8.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import kotlinx.coroutines.delay
@@ -33,16 +32,22 @@ fun SplashScreen(onFinished: () -> Unit) {
 
     LaunchedEffect(Unit) {
         logo.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 520f))
-        tag.animateTo(1f, tween(160))
+        tag.animateTo(1f, Motion.short())
         delay(500)
-        exit.animateTo(0f, tween(260))
+        exit.animateTo(0f, Motion.medium())
         onFinished()
     }
 
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = exit.value }
+            .graphicsLayer {
+                // Fades out while easing up slightly, so the app underneath feels revealed.
+                alpha = exit.value
+                val s = 1f + 0.04f * (1f - exit.value)
+                scaleX = s
+                scaleY = s
+            }
             .halftone()
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
@@ -58,7 +63,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                     }
                     .inked(fill = Punk.Ink, shadow = Punk.Red, offset = 6.dp)
                     .padding(horizontal = 18.dp, vertical = 4.dp),
-            ) { Text("JETS8", style = T.display.copy(color = Punk.Paper, fontSize = 54.sp)) }
+            ) { Text("JETS8", style = T.splashLogo) }
             Spacer(Modifier.height(18.dp))
             Box(
                 Modifier
@@ -72,7 +77,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                     .background(Punk.Yellow)
                     .border(1.5.dp, Punk.Ink)
                     .padding(horizontal = 10.dp, vertical = 2.dp),
-            ) { Text("筋トレ · GYM LOG", style = T.jp.copy(fontSize = 15.sp)) }
+            ) { Text("筋トレ · GYM LOG", style = T.splashTag) }
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().fillMaxWidth().height(26.dp).hazard().border(1.5.dp, Punk.Ink))
     }

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class Repository(private val db: AppDatabase) {
@@ -13,10 +14,12 @@ class Repository(private val db: AppDatabase) {
 
     val categories: Flow<List<Category>> = dao.categories()
     val exercises: Flow<List<Exercise>> = dao.exercises()
-    val allSets: Flow<List<WorkoutSet>> = dao.allSets()
     val trainedDays: Flow<List<Long>> = dao.trainedDays()
     val bodyWeights: Flow<List<BodyWeight>> = dao.bodyWeights()
     val workoutDays: Flow<List<WorkoutDay>> = dao.workoutDays()
+    val daySummaries: Flow<List<DaySummary>> = dao.daySummaries()
+    val exerciseCounts: Flow<Map<Long, Int>> = dao.exerciseCounts().map { list -> list.associate { it.exerciseId to it.sets } }
+    val setCount: Flow<Int> = dao.setCount()
 
     private val csv = CsvIO(dao)
 
@@ -24,6 +27,8 @@ class Repository(private val db: AppDatabase) {
     fun setsOnDay(day: Long): Flow<List<WorkoutSet>> = dao.setsOnDay(day)
     fun setsForExercise(id: Long): Flow<List<WorkoutSet>> = dao.setsForExercise(id)
     fun workoutDay(day: Long): Flow<WorkoutDay?> = dao.workoutDay(day)
+    fun setsSince(day: Long): Flow<List<WorkoutSet>> = dao.setsSince(day)
+    fun historyOfExercisesOn(day: Long): Flow<List<WorkoutSet>> = dao.historyOfExercisesOn(day)
 
     /** Names a day's workout; a blank name removes it. */
     suspend fun setWorkoutName(day: Long, name: String) {
@@ -50,10 +55,30 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun deleteExercise(e: Exercise) = dao.deleteExercise(e)
 
+    /**
+     * Renames, moves or retypes an exercise. A new category name creates that category.
+     * Returns false if another exercise already has [name], or no category was given.
+     */
+    suspend fun updateExercise(e: Exercise, name: String, categoryId: Long?, newCategory: String, type: ExerciseType): Boolean = db.withTransaction {
+        val clash = dao.exerciseByName(name)
+        if (name.isBlank() || (clash != null && clash.id != e.id)) return@withTransaction false
+        val catId = if (newCategory.isNotBlank()) {
+            dao.categoryByName(newCategory)?.id ?: dao.insertCategory(Category(name = newCategory))
+        } else categoryId ?: return@withTransaction false
+        dao.updateExercise(e.copy(name = name, categoryId = catId, type = type))
+        true
+    }
+
     suspend fun addSet(s: WorkoutSet): Long = dao.insertSet(s.copy(id = 0, createdAt = System.currentTimeMillis()))
     suspend fun updateSet(s: WorkoutSet) = dao.updateSet(s)
     suspend fun deleteSet(s: WorkoutSet) = dao.deleteSet(s)
-    suspend fun deleteSetsFor(day: Long, exerciseId: Long) = dao.deleteSetsFor(day, exerciseId)
+    /** Deletes one exercise's sets on [day] and returns them, so the delete can be undone. */
+    suspend fun deleteSetsFor(day: Long, exerciseId: Long): List<WorkoutSet> = db.withTransaction {
+        dao.setsForOnce(day, exerciseId).also { dao.deleteSetsFor(day, exerciseId) }
+    }
+
+    /** Puts deleted sets back exactly as they were (same ids, same order). */
+    suspend fun restoreSets(sets: List<WorkoutSet>) = dao.insertSets(sets)
 
     /**
      * Copies every set from [fromDay] onto [toDay] (appended after anything already logged).
@@ -70,14 +95,9 @@ class Repository(private val db: AppDatabase) {
         sets.size
     }
 
-    /** Copies the most recent workout before [day]. Returns sets copied (0 if none). */
-    suspend fun copyPreviousWorkout(day: Long): Int {
-        val prev = dao.previousTrainedDay(day) ?: return 0
-        return copyWorkout(prev, day)
-    }
-
     suspend fun saveBodyWeight(day: Long, kg: Double) = dao.insertBody(BodyWeight(epochDay = day, weightKg = kg))
     suspend fun deleteBodyWeight(b: BodyWeight) = dao.deleteBody(b)
+    suspend fun restoreBodyWeight(b: BodyWeight) = dao.insertBody(b)
 
     suspend fun wipeLogs(): Unit = db.withTransaction {
         dao.deleteAllSets()

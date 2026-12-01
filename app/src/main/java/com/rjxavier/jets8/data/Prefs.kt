@@ -28,6 +28,11 @@ class Prefs(context: Context) {
     private val _heightCm = MutableStateFlow(sp.getFloat(K_HEIGHT, 0f).toDouble())
     val heightCm: StateFlow<Double> = _heightCm.asStateFlow()
 
+    /** 0 = follow the phone, 1 = day, 2 = night. */
+    private val _theme = MutableStateFlow(sp.getInt(K_THEME, 0))
+    val theme: StateFlow<Int> = _theme.asStateFlow()
+
+    fun setTheme(v: Int) { sp.edit().putInt(K_THEME, v).apply(); _theme.value = v }
     fun setImperial(v: Boolean) { sp.edit().putBoolean(K_IMPERIAL, v).apply(); _imperial.value = v }
     fun setWeightStep(v: Double) { sp.edit().putFloat(K_STEP, v.toFloat()).apply(); _weightStep.value = v }
     fun setRestSeconds(v: Int) { sp.edit().putInt(K_REST, v).apply(); _restSeconds.value = v }
@@ -40,5 +45,6 @@ class Prefs(context: Context) {
         const val K_REST = "rest_seconds"
         const val K_AUTO_REST = "auto_rest"
         const val K_HEIGHT = "height_cm"
+        const val K_THEME = "theme"
     }
 }

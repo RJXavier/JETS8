@@ -10,6 +10,9 @@ import androidx.compose.ui.unit.dp
 import com.rjxavier.jets8.domain.dayLabel
 import com.rjxavier.jets8.domain.shortDay
 import com.rjxavier.jets8.ui.components.*
+import com.rjxavier.jets8.ui.state.CopyViewModel
+import com.rjxavier.jets8.ui.state.appViewModel
+import kotlinx.coroutines.flow.flowOf
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.Punk
 import java.time.LocalDate
@@ -27,11 +30,10 @@ private val NameSuggestions = listOf(
 fun NameWorkoutDialog(current: String, day: Long, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
     PunkDialog("NAME WORKOUT", onDismiss) {
-        Text(dayLabel(day), style = T.caps)
+        FieldLabel(dayLabel(day))
         PunkField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Chest Day")
         Spacer(Modifier.height(14.dp))
-        Text("QUICK PICKS", style = T.caps)
-        Spacer(Modifier.height(6.dp))
+        FieldLabel("QUICK PICKS")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NameSuggestions.forEach { s -> BoxChip(s.uppercase(), name.equals(s, ignoreCase = true), { name = s }) }
         }
@@ -54,15 +56,12 @@ fun NameWorkoutDialog(current: String, day: Long, onDismiss: () -> Unit, onSave:
  */
 @Composable
 fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: Long) -> Unit) {
-    val app = rememberApp()
-    val allSets by app.repo.allSets.collectAsState(initial = emptyList())
-    val exercises by app.repo.exercises.collectAsState(initial = emptyList())
-    val names by app.repo.workoutDays.collectAsState(initial = emptyList())
-    val exMap = remember(exercises) { exercises.associateBy { it.id } }
-    val nameMap = remember(names) { names.associate { it.epochDay to it.name } }
-    val byDay = remember(allSets, targetDay) { allSets.filter { it.epochDay != targetDay }.groupBy { it.epochDay } }
-    val trained = remember(byDay) { byDay.keys.toHashSet() }
-    val recent = remember(byDay, targetDay) { byDay.keys.filter { it < targetDay }.sortedDescending().take(6) }
+    val vm = appViewModel { CopyViewModel(it.repo) }
+    val exMap by vm.library.exercises.collectAsState()
+    val nameMap by vm.names.collectAsState()
+    val days by vm.days.collectAsState()
+    val trained = remember(days, targetDay) { days.keys.filter { it != targetDay }.toHashSet() }
+    val recent = remember(trained, targetDay) { trained.filter { it < targetDay }.sortedDescending().take(6) }
 
     var selected by remember { mutableStateOf<Long?>(null) }
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.ofEpochDay(targetDay))) }
@@ -76,19 +75,18 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
     }
 
     PunkDialog("COPY A WORKOUT", onDismiss) {
-        Text("INTO ${dayLabel(targetDay)}", style = T.caps)
-        val already = remember(allSets, targetDay) { allSets.count { it.epochDay == targetDay } }
+        FieldLabel("INTO ${dayLabel(targetDay)}")
+        val already = days[targetDay] ?: 0
         if (already > 0) Text("This day already has $already sets; copied sets are added on top.", style = T.tiny.copy(color = Punk.Red))
         Spacer(Modifier.height(10.dp))
         if (trained.isEmpty()) {
-            Text("No other workouts logged yet.", style = T.label)
+            EmptyLine("No other workouts logged yet.")
             Spacer(Modifier.height(14.dp))
             PunkButton("CLOSE", onDismiss, Modifier.fillMaxWidth(), BtnStyle.SECONDARY)
             return@PunkDialog
         }
         if (recent.isNotEmpty()) {
-            Text("RECENT", style = T.caps)
-            Spacer(Modifier.height(6.dp))
+            FieldLabel("RECENT")
             ChipRow(
                 options = recent.map { (nameMap[it] ?: shortDay(it)).uppercase() },
                 selected = recent.indexOf(selected),
@@ -98,8 +96,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
             }
             Spacer(Modifier.height(12.dp))
         }
-        Text("OR PICK ANY DAY", style = T.caps)
-        Spacer(Modifier.height(6.dp))
+        FieldLabel("OR PICK ANY DAY")
         MonthGrid(
             month = month,
             onMonthChange = { month = it },
@@ -111,10 +108,10 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
         Spacer(Modifier.height(12.dp))
 
         val sel = selected
-        val sets = sel?.let { byDay[it] }.orEmpty()
+        val sets by remember(sel) { sel?.let(vm::setsOn) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         PunkCard(title = sel?.let { (nameMap[it] ?: "Unnamed workout") + " · " + shortDay(it) } ?: "Select a workout") {
             if (sets.isEmpty()) {
-                Text("Tap a red day.", style = T.label)
+                EmptyLine("Tap a red day to preview it.")
             } else {
                 val perEx = sets.groupBy { it.exerciseId }.entries.toList()
                 perEx.take(8).forEach { (exId, s) ->

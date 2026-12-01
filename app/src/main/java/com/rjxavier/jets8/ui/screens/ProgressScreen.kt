@@ -1,5 +1,12 @@
 package com.rjxavier.jets8.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -10,8 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.data.Category
@@ -23,23 +28,26 @@ import com.rjxavier.jets8.ui.charts.BarChart
 import com.rjxavier.jets8.ui.charts.ChartSeries
 import com.rjxavier.jets8.ui.charts.LineChart
 import com.rjxavier.jets8.ui.components.*
+import com.rjxavier.jets8.ui.state.StatsData
+import com.rjxavier.jets8.ui.state.StatsViewModel
+import com.rjxavier.jets8.ui.state.appViewModel
+import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
+import kotlinx.coroutines.flow.flowOf
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.catColor
 import com.rjxavier.jets8.ui.theme.onPage
 
 @Composable
 fun ProgressScreen() {
-    val app = rememberApp()
+    val vm = appViewModel { StatsViewModel(it.repo) }
     val u = LocalUnits.current
-    val allSets by app.repo.allSets.collectAsState(initial = emptyList())
-    val exercises by app.repo.exercises.collectAsState(initial = emptyList())
-    val categories by app.repo.categories.collectAsState(initial = emptyList())
-    val exMap = remember(exercises) { exercises.associateBy { it.id } }
-    val setsByEx = remember(allSets) { allSets.groupBy { it.exerciseId } }
-    val counts = remember(setsByEx) { setsByEx.mapValues { it.value.size } }
-    val trained = remember(exercises, counts) {
-        exercises.filter { (counts[it.id] ?: 0) > 0 }.sortedByDescending { counts[it.id] ?: 0 }
+    val loaded by vm.data.collectAsState()
+    val exMap by vm.library.exercises.collectAsState()
+    val categories by vm.library.categories.collectAsState()
+    val counts by vm.counts.collectAsState()
+    val trained = remember(exMap, counts) {
+        exMap.values.filter { (counts[it.id] ?: 0) > 0 }.sortedByDescending { counts[it.id] ?: 0 }
     }
 
     var mode by rememberSaveable { mutableIntStateOf(0) }
@@ -53,46 +61,66 @@ fun ProgressScreen() {
     }
 
     var showCompare by rememberSaveable { mutableStateOf(false) }
+    val a = exMap[exA]
+    val b = exMap[exB]
+    val setsA by remember(a?.id) { a?.let { vm.setsFor(it.id) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val setsB by remember(b?.id) { b?.let { vm.setsFor(it.id) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     Column(Modifier.fillMaxSize()) {
         AppHeader(section = "STATS", jp = "記録")
-        if (allSets.isEmpty()) {
+        val data = loaded ?: return@Column
+        if (data.trainedDays.isEmpty()) {
             EmptyState("NO SIGNAL", "Log some workouts and your progress, comparisons and graphs will appear here.")
             return@Column
         }
-        val a = exMap[exA]
-        val b = exMap[exB]
-        LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { OverviewPanel(allSets, u) }
-            item { WeeklyPanel(allSets, u) }
-            item { SplitPanel(allSets, exMap, categories) }
-            item {
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin),
+            verticalArrangement = Arrangement.spacedBy(Page.Gap),
+        ) {
+            item(key = "overview") { OverviewPanel(data, u) }
+            item(key = "weekly") { WeeklyPanel(data, u) }
+            item(key = "split") { SplitPanel(data.recent, exMap, categories) }
+            item(key = "toggle") {
                 PunkButton(
                     if (showCompare) "HIDE EXERCISE ANALYSIS" else "EXERCISE ANALYSIS ›",
                     { showCompare = !showCompare }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY,
                 )
             }
             if (showCompare) {
-                item {
-                    Column {
+                item(key = "pickers") {
+                    Column(Modifier.animateItem()) {
                         ChipRow(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Page.Gap))
                         SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "Select…", Punk.Led) { picking = 1 }
-                        if (mode == 1) {
-                            Spacer(Modifier.height(6.dp))
-                            SelectorBox("EXERCISE B", b?.name ?: "Select…", Punk.Pink) { picking = 2 }
+                        AnimatedVisibility(
+                            visible = mode == 1,
+                            enter = expandVertically(Motion.medium()) + fadeIn(Motion.medium()),
+                            exit = shrinkVertically(Motion.short()) + fadeOut(Motion.short()),
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(6.dp))
+                                SelectorBox("EXERCISE B", b?.name ?: "Select…", Punk.Pink) { picking = 2 }
+                            }
                         }
                     }
                 }
                 if (a != null) {
-                    item {
-                        when (mode) {
-                            0 -> ExerciseProgressChart(a, setsByEx[a.id].orEmpty())
-                            1 -> {
-                                if (b != null) VsExercisePanel(a, b, setsByEx[a.id].orEmpty(), setsByEx[b.id].orEmpty())
-                                else Text("Select a second exercise.", style = T.label)
+                    item(key = "analysis") {
+                        // Switching between SINGLE, VS EXERCISE and VS PERIOD cross-fades the card.
+                        AnimatedContent(
+                            targetState = mode,
+                            transitionSpec = { fadeIn(Motion.medium()).togetherWith(fadeOut(Motion.quick())) },
+                            modifier = Modifier.animateItem(),
+                            label = "analysis",
+                        ) { m ->
+                            when (m) {
+                                0 -> ExerciseProgressChart(a, setsA)
+                                1 -> {
+                                    if (b != null) VsExercisePanel(a, b, setsA, setsB)
+                                    else PunkCard(title = "A VS B") { EmptyLine("Select a second exercise to compare.") }
+                                }
+                                else -> VsPeriodPanel(a, setsA)
                             }
-                            else -> VsPeriodPanel(a, setsByEx[a.id].orEmpty())
                         }
                     }
                 }
@@ -111,8 +139,9 @@ fun ProgressScreen() {
 // ───────────────────────── overview
 
 @Composable
-private fun OverviewPanel(all: List<WorkoutSet>, u: Units) {
+private fun OverviewPanel(data: StatsData, u: Units) {
     val t = today()
+    val all = data.recent
     val days = remember(all) { all.map { it.epochDay }.toHashSet() }
     val s30 = days.count { it > t - 30 }
     val p30 = days.count { it > t - 60 && it <= t - 30 }
@@ -120,59 +149,37 @@ private fun OverviewPanel(all: List<WorkoutSet>, u: Units) {
     val prev30 = all.filter { it.epochDay > t - 60 && it.epochDay <= t - 30 }
     val v30 = last30.sumOf { it.weightKg * it.reps }
     val vp = prev30.sumOf { it.weightKg * it.reps }
-    val streak = remember(days, t) {
-        val weeks = days.map { weekStart(it) }.toHashSet()
-        var w = weekStart(t)
-        if (w !in weeks) w -= 7
-        var n = 0
-        while (w in weeks) { n++; w -= 7 }
-        n
-    }
-    // Longest run of consecutive trained weeks, to say whether the current streak is a best.
-    val bestStreak = remember(days) {
-        val weeks = days.map { weekStart(it) }.sorted().distinct()
-        var best = 0
-        var run = 0
-        var prev: Long? = null
-        for (w in weeks) {
-            run = if (prev != null && w - prev == 7L) run + 1 else 1
-            best = maxOf(best, run)
-            prev = w
-        }
-        best
-    }
     val (d1, c1) = deltaText(s30.toDouble(), p30.toDouble())
     val (d2, c2) = deltaText(v30, vp)
     val (d3, c3) = deltaText(last30.size.toDouble(), prev30.size.toDouble())
+    val streak = data.streak
     val streakNote = when {
         streak == 0 -> "—"
-        streak >= bestStreak -> "best yet"
-        else -> "best $bestStreak"
+        streak >= data.bestStreak -> "best yet"
+        else -> "best ${data.bestStreak}"
     }
 
     Column {
         // Three equal columns, each label · number · unit · change, so the numbers line up.
-        Row(Modifier.fillMaxWidth().inked().height(IntrinsicSize.Min)) {
-            HeadlineStat("SESSIONS", "$s30", "last 30 days", d1, c1, Modifier.weight(1f))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Punk.Hair))
-            HeadlineStat("VOLUME", compact(u.w(v30)), "${u.wUnit} · 30 days", d2, c2, Modifier.weight(1f))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Punk.Hair))
-            HeadlineStat("STREAK", "$streak", if (streak == 1) "week" else "weeks", streakNote, Punk.Muted, Modifier.weight(1f))
-        }
+        HeadlineStrip(
+            HeadlineCell("SESSIONS", "$s30", "last 30 days", d1, c1),
+            HeadlineCell("VOLUME", compact(u.w(v30)), "${u.wUnit} · 30 days", d2, c2),
+            HeadlineCell("STREAK", "$streak", if (streak == 1) "week" else "weeks", streakNote),
+        )
         Spacer(Modifier.height(6.dp))
         Row {
-            Text("${days.size} all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Muted).onPage())
+            Text("${data.trainedDays.size} all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Muted).onPage())
             Text(d3, style = T.tiny.copy(color = c3).onPage())
         }
     }
 }
 
 @Composable
-private fun WeeklyPanel(all: List<WorkoutSet>, u: Units) {
+private fun WeeklyPanel(data: StatsData, u: Units) {
     var metric by rememberSaveable { mutableIntStateOf(0) }
     val t = today()
     val weeks = remember(t) { val cur = weekStart(t); (11 downTo 0).map { cur - it * 7L } }
-    val byWeek = remember(all) { all.groupBy { weekStart(it.epochDay) } }
+    val byWeek = data.byWeek
     val values = weeks.map { w ->
         val s = byWeek[w].orEmpty()
         when (metric) {
@@ -207,7 +214,7 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
     }
     PunkCard(title = "SPLIT · 30 DAYS") {
         if (split.isEmpty()) {
-            Text("No sets in the last 30 days.", style = T.label, modifier = Modifier.padding(vertical = 6.dp))
+            EmptyLine("No sets logged in the last 30 days.")
         } else {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(12.dp).border(1.5.dp, Punk.Ink)) {
                 split.forEach { e -> Box(Modifier.weight(e.value.toFloat()).fillMaxHeight().background(catColor(e.key))) }
@@ -225,18 +232,6 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             }
             Spacer(Modifier.height(4.dp))
         }
-    }
-}
-
-@Composable
-private fun HeadlineStat(label: String, value: String, unit: String, change: String, changeColor: Color, modifier: Modifier) {
-    Column(modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-        Text(label, style = T.caps, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text(value, style = T.display.copy(fontSize = 22.sp), maxLines = 1)
-        Text(unit, style = T.tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(3.dp))
-        Text(change, style = T.tiny.copy(color = changeColor, fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
 
@@ -260,11 +255,9 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
     val pa = dailySeries(fa, metric)
     val pb = dailySeries(fb, metric)
 
-    PunkCard(title = "A VS B · ${metric.label}") {
+    PunkCard(title = "A VS B · ${metric.label} · ${range.long}") {
         ChipRow(common.map { it.label }, common.indexOf(metric)) { metric = common[it] }
-        Spacer(Modifier.height(8.dp))
-        ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         LineChart(
             series = listOf(
                 ChartSeries(pa.map { it.first.toDouble() to it.second }, Punk.Led, a.name),
@@ -274,10 +267,12 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
             yLabel = { metric.axis(it, u) },
             readout = { s, p -> "${s.label.uppercase()} ${shortDay(p.first.toLong())} // ${metric.display(p.second, u)}" },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
+        Spacer(Modifier.height(10.dp))
         CompareRow("", listOf("A" to Punk.Led, "B" to Punk.Pink), header = true)
-        CompareRow("SESSIONS", listOf("${pa.size}" to Punk.Ink, "${pb.size}" to Punk.Ink))
-        CompareRow("SETS", listOf("${fa.size}" to Punk.Ink, "${fb.size}" to Punk.Ink))
+        CompareRow("SESSIONS", listOf("${pa.size}" to Color.Unspecified, "${pb.size}" to Color.Unspecified))
+        CompareRow("SETS", listOf("${fa.size}" to Color.Unspecified, "${fb.size}" to Color.Unspecified))
         CompareRow(
             "BEST",
             listOf(
@@ -321,11 +316,9 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
     val sc = summarize(cur)
     val sp = summarize(prev)
 
-    PunkCard(title = "PERIOD VS PERIOD") {
-        ChipRow(options.map { "${it}W" }, options.indexOf(weeks)) { weeks = options[it] }
-        Spacer(Modifier.height(8.dp))
+    PunkCard(title = "${metric.label} · ${weeks} WEEKS VS PREVIOUS") {
         ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         LineChart(
             series = listOf(
                 ChartSeries(pc, Punk.Led, "THIS ${weeks}W"),
@@ -335,6 +328,8 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
             yLabel = { metric.axis(it, u) },
             readout = { s, p -> "${s.label} · DAY ${p.first.toInt() + 1} // ${metric.display(p.second, u)}" },
         )
+        Spacer(Modifier.height(10.dp))
+        ChipRow(options.map { "${it}W" }, options.indexOf(weeks)) { weeks = options[it] }
         Spacer(Modifier.height(6.dp))
         Text(
             "${shortDay(curStart)}–${shortDay(t)}  vs  ${shortDay(prevStart)}–${shortDay(curStart - 1)}",

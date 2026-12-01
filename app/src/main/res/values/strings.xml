@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">JETS8</string>
+    <string name="shortcut_add_short">Add exercise</string>
+    <string name="shortcut_add_long">Add an exercise to today</string>
 </resources>

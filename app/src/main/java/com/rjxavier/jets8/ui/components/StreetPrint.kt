@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.rjxavier.jets8.R
+import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,8 +50,8 @@ fun StreetPrint(slice: Float?, modifier: Modifier = Modifier) {
     // vanishing mid-transition, so coming back needs no reload and shows no blank frame.
     var lastSlice by remember { mutableFloatStateOf(slice ?: 0.5f) }
     if (slice != null) lastSlice = slice
-    val pan by animateFloatAsState(lastSlice, tween(450), label = "street")
-    val shown by animateFloatAsState(if (slice != null) 1f else 0f, tween(200), label = "streetAlpha")
+    val pan by animateFloatAsState(lastSlice, Motion.long(), label = "street")
+    val shown by animateFloatAsState(if (slice != null) 1f else 0f, Motion.short(), label = "streetAlpha")
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current.density
         val context = LocalContext.current
@@ -60,8 +60,12 @@ fun StreetPrint(slice: Float?, modifier: Modifier = Modifier) {
         // Rendered at up to 2x so the dots stay crisp without a huge bitmap; drawn scaled to the screen.
         val renderScale = min(density, 2f)
         val renderWidth = (widthPx / density * renderScale).roundToInt()
-        val print by produceState(StreetPrintCache.peek(renderWidth, renderScale), renderWidth, renderScale) {
-            if (value == null) value = withContext(Dispatchers.Default) { StreetPrintCache.get(context, renderWidth, renderScale) }
+        // At night the ink plate prints in cream, so the print is rebuilt for each theme.
+        val night = Punk.isNight
+        val ink = Punk.Ink
+        val print by produceState(StreetPrintCache.peek(renderWidth, renderScale, night), renderWidth, renderScale, night) {
+            value = StreetPrintCache.peek(renderWidth, renderScale, night)
+                ?: withContext(Dispatchers.Default) { StreetPrintCache.get(context, renderWidth, renderScale, night, ink) }
         }
         val image = print ?: return@BoxWithConstraints
         val drawScale = density / renderScale
@@ -94,20 +98,23 @@ private object StreetPrintCache {
     private const val ALPHA = 0.09f
     private const val SCENE_WIDTHS = 2.1f   // scene width as a multiple of the screen width
 
-    private var key: Pair<Int, Float>? = null
+    private const val NIGHT_ALPHA = 0.12f
+
+    private var key: Triple<Int, Float, Boolean>? = null
     private var cached: ImageBitmap? = null
 
     @Synchronized
-    fun peek(screenWidthPx: Int, scale: Float): ImageBitmap? = cached?.takeIf { key == (screenWidthPx to scale) }
+    fun peek(screenWidthPx: Int, scale: Float, night: Boolean): ImageBitmap? =
+        cached?.takeIf { key == Triple(screenWidthPx, scale, night) }
 
     @Synchronized
-    fun get(context: Context, screenWidthPx: Int, scale: Float): ImageBitmap {
-        val k = screenWidthPx to scale
+    fun get(context: Context, screenWidthPx: Int, scale: Float, night: Boolean, ink: Color): ImageBitmap {
+        val k = Triple(screenWidthPx, scale, night)
         cached?.let { if (key == k) return it }
-        return render(context, screenWidthPx, scale).also { key = k; cached = it }
+        return render(context, screenWidthPx, scale, if (night) NIGHT_ALPHA else ALPHA, ink).also { key = k; cached = it }
     }
 
-    private fun render(context: Context, screenWidthPx: Int, scale: Float): ImageBitmap {
+    private fun render(context: Context, screenWidthPx: Int, scale: Float, alpha: Float, inkColor: Color): ImageBitmap {
         val src = BitmapFactory.decodeResource(context.resources, R.drawable.street_art, BitmapFactory.Options().apply { inSampleSize = 2 })
         val sw = src.width
         val sh = src.height
@@ -140,7 +147,7 @@ private object StreetPrintCache {
 
         fun plate(color: Color, offset: Float, value: (Int) -> Float) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = android.graphics.Color.argb((ALPHA * 255).roundToInt(), (color.red * 255).roundToInt(), (color.green * 255).roundToInt(), (color.blue * 255).roundToInt())
+                this.color = android.graphics.Color.argb((alpha * 255).roundToInt(), (color.red * 255).roundToInt(), (color.green * 255).roundToInt(), (color.blue * 255).roundToInt())
             }
             var y = offset + cell / 2
             while (y < h) {
@@ -154,7 +161,7 @@ private object StreetPrintCache {
             }
         }
         plate(Punk.Red, 0f, ::tone)
-        plate(Punk.Ink, cell / 2, ::ink)
+        plate(inkColor, cell / 2, ::ink)
         return out.asImageBitmap()
     }
 }

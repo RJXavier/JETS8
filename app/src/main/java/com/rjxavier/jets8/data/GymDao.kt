@@ -45,6 +45,9 @@ interface GymDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertExercise(e: Exercise): Long
 
+    @Update
+    suspend fun updateExercise(e: Exercise)
+
     @Delete
     suspend fun deleteExercise(e: Exercise)
 
@@ -59,16 +62,31 @@ interface GymDao {
     fun setsForExercise(exId: Long): Flow<List<WorkoutSet>>
 
     @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
-    fun allSets(): Flow<List<WorkoutSet>>
-
-    @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
     suspend fun allSetsOnce(): List<WorkoutSet>
 
     @Query("SELECT DISTINCT epochDay FROM sets")
     fun trainedDays(): Flow<List<Long>>
 
-    @Query("SELECT MAX(epochDay) FROM sets WHERE epochDay < :day")
-    suspend fun previousTrainedDay(day: Long): Long?
+    /** One row per trained day: how many sets and how many different exercises. */
+    @Query("SELECT epochDay, COUNT(*) AS sets, COUNT(DISTINCT exerciseId) AS exercises FROM sets GROUP BY epochDay ORDER BY epochDay")
+    fun daySummaries(): Flow<List<DaySummary>>
+
+    /** Logged sets per exercise, for sorting and labelling exercise lists. */
+    @Query("SELECT exerciseId, COUNT(*) AS sets FROM sets GROUP BY exerciseId")
+    fun exerciseCounts(): Flow<List<ExerciseCount>>
+
+    @Query("SELECT * FROM sets WHERE epochDay >= :day ORDER BY epochDay, createdAt")
+    fun setsSince(day: Long): Flow<List<WorkoutSet>>
+
+    /** Every set of every exercise trained on [day], so the day's cards can mark all-time bests. */
+    @Query("SELECT * FROM sets WHERE exerciseId IN (SELECT DISTINCT exerciseId FROM sets WHERE epochDay = :day) ORDER BY epochDay, createdAt")
+    fun historyOfExercisesOn(day: Long): Flow<List<WorkoutSet>>
+
+    @Query("SELECT COUNT(*) FROM sets")
+    fun setCount(): Flow<Int>
+
+    @Query("SELECT * FROM sets WHERE epochDay = :day AND exerciseId = :exId")
+    suspend fun setsForOnce(day: Long, exId: Long): List<WorkoutSet>
 
     @Insert
     suspend fun insertSet(s: WorkoutSet): Long

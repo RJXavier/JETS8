@@ -20,7 +20,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** v2 adds named workout days. Existing logs are kept. */
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `workout_days` (`epochDay` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`epochDay`))",

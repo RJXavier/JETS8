@@ -11,10 +11,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.rjxavier.jets8.data.BodyWeight
 import com.rjxavier.jets8.domain.*
 import com.rjxavier.jets8.ui.charts.ChartSeries
 import com.rjxavier.jets8.ui.charts.LineChart
@@ -22,24 +24,37 @@ import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.onPage
-import kotlinx.coroutines.launch
+import com.rjxavier.jets8.ui.state.BodyViewModel
+import com.rjxavier.jets8.ui.state.appViewModel
+import kotlinx.coroutines.delay
 
 private const val CM_PER_IN = 2.54
 
 @Composable
 fun BodyScreen() {
     val app = rememberApp()
+    val vm = appViewModel { BodyViewModel(it.repo) }
     val u = LocalUnits.current
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val entries by app.repo.bodyWeights.collectAsState(initial = emptyList())
+    val undo = LocalUndo.current
+    val haptics = rememberHaptics()
+    val loaded by vm.entries.collectAsState()
+    val entries = loaded.orEmpty()
     val heightCm by app.prefs.heightCm.collectAsState()
 
     var day by rememberSaveable { mutableLongStateOf(today()) }
+    // Follow "today" past midnight if that's the day being entered.
+    var knownToday by rememberSaveable { mutableLongStateOf(today()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = today()
+            if (now != knownToday) { if (day == knownToday) day = now; knownToday = now }
+            delay(30_000)
+        }
+    }
     var input by rememberSaveable { mutableStateOf("") }
     var primed by rememberSaveable { mutableStateOf(false) }
     var range by rememberSaveable { mutableStateOf(Range.M3) }
-    var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
 
     // The typed number is in the unit shown; convert it if the unit changes in Settings.
     var inputImperial by rememberSaveable { mutableStateOf(u.imperial) }
@@ -67,30 +82,28 @@ fun BodyScreen() {
         AppHeader(section = "BODY", jp = "体重")
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin),
+            verticalArrangement = Arrangement.spacedBy(Page.Gap),
         ) {
             if (latest != null) {
                 item {
                     val base = entries.lastOrNull { it.epochDay <= t - 30 } ?: entries.first()
                     val change = u.w(latest.weightKg) - u.w(base.weightKg)
+                    // Same three-column headline card as Stats: current, 30-day change, BMI.
                     Column {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Column(Modifier.weight(1f)) {
-                                Text("CURRENT · ${shortDay(latest.epochDay)}", style = T.caps)
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(u.w(latest.weightKg).clean(1), style = T.display.copy(fontSize = 38.sp))
-                                    Text(" ${u.wUnit}", style = T.label, modifier = Modifier.padding(bottom = 8.dp))
-                                }
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("30 DAYS", style = T.caps)
-                                Text(signed(change), style = T.head)
-                            }
-                        }
+                        HeadlineStrip(
+                            HeadlineCell("CURRENT", u.w(latest.weightKg).clean(1), u.wUnit, shortDay(latest.epochDay).lowercase(), Punk.Muted),
+                            HeadlineCell("30 DAYS", signed(change), u.wUnit, "from ${u.w(base.weightKg).clean(1)}", Punk.Muted),
+                            HeadlineCell(
+                                "BMI", bmiValue?.clean(1) ?: "—",
+                                if (bmiValue != null) bmiCategory(bmiValue).lowercase() else "set height",
+                                if (heightCm > 0) (if (u.imperial) "${(heightCm / CM_PER_IN).clean(1)} in" else "${heightCm.clean(0)} cm") else "",
+                                Punk.Muted,
+                            ),
+                        )
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            "low ${u.w(entries.minOf { it.weightKg }).clean(1)} · high ${u.w(entries.maxOf { it.weightKg }).clean(1)}" +
-                                (bmiValue?.let { " · BMI ${it.clean(1)}" } ?: ""),
+                            "low ${u.w(entries.minOf { it.weightKg }).clean(1)} · high ${u.w(entries.maxOf { it.weightKg }).clean(1)} ${u.wUnit}",
                             style = T.tiny.copy(color = Punk.Muted).onPage(),
                         )
                     }
@@ -132,15 +145,24 @@ fun BodyScreen() {
                                         style = T.tiny.copy(color = Punk.Faint),
                                         modifier = Modifier.width(50.dp), textAlign = TextAlign.End,
                                     )
-                                    Box(Modifier.size(Ctl.Height).clickable { toDelete = e }, contentAlignment = Alignment.CenterEnd) {
-                                        Text("✕", style = T.chip.copy(color = Punk.Faint), modifier = Modifier.padding(end = 2.dp))
+                                    Box(
+                                        Modifier
+                                            .size(Ctl.Height)
+                                            .clickable(role = Role.Button) {
+                                                haptics.heavy()
+                                                vm.delete(e) { restore -> undo.show("Deleted ${shortDay(e.epochDay)} entry", restore) }
+                                            }
+                                            .semantics { contentDescription = "Delete ${dayLabel(e.epochDay)} entry" },
+                                        contentAlignment = Alignment.CenterEnd,
+                                    ) {
+                                        Text("✕", style = T.chip.copy(color = Punk.Faint), modifier = Modifier.padding(end = 2.dp).clearAndSetSemantics { })
                                     }
                                 }
                             }
                         }
                     }
                 }
-            } else {
+            } else if (loaded != null) {
                 item { EmptyState("NO ENTRIES", "Log your body weight below to see a trend line.") }
             }
         }
@@ -149,9 +171,9 @@ fun BodyScreen() {
         Column(Modifier.fillMaxWidth().background(Punk.Screen)) {
             InkLine()
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextAction("‹", { day -= 1 }, style = T.head, color = Punk.Ink)
+                TextAction("‹", { day -= 1 }, style = T.head, color = Punk.Ink, description = "Previous day")
                 Text("${relativeDay(day)} · ${shortDay(day)}", style = T.caps.copy(color = Punk.Ink), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                TextAction("›", { if (day < t) day += 1 }, style = T.head, color = if (day < t) Punk.Ink else Punk.Quiet)
+                TextAction("›", { if (day < t) day += 1 }, style = T.head, color = if (day < t) Punk.Ink else Punk.Quiet, description = "Next day")
             }
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Stepper(
@@ -159,13 +181,15 @@ fun BodyScreen() {
                     onMinus = { input = ((input.toDoubleOrNull() ?: 0.0) - 0.1).coerceAtLeast(0.0).clean(1) },
                     onPlus = { input = ((input.toDoubleOrNull() ?: 0.0) + 0.1).clean(1) },
                     modifier = Modifier.weight(1f),
+                    spokenName = "body weight",
                 )
                 Spacer(Modifier.width(8.dp))
                 PunkButton("SAVE", {
                     val v = input.toDoubleOrNull()
                     if (v == null || v <= 0) ctx.toast("ENTER A WEIGHT")
-                    else scope.launch {
-                        app.repo.saveBodyWeight(day, u.toKg(v))
+                    else {
+                        vm.save(day, u.toKg(v))
+                        haptics.confirm()
                         ctx.toast("SAVED ${v.clean(1)} ${u.wUnit}")
                     }
                 }, Modifier.width(92.dp))
@@ -174,14 +198,6 @@ fun BodyScreen() {
         }
     }
 
-    toDelete?.let { e ->
-        ConfirmDialog(
-            title = "DELETE ENTRY",
-            message = "Delete body weight entry for ${dayLabel(e.epochDay)}?",
-            onConfirm = { scope.launch { app.repo.deleteBodyWeight(e) }; toDelete = null },
-            onDismiss = { toDelete = null },
-        )
-    }
 }
 
 /**
@@ -222,7 +238,7 @@ private fun BmiCard(latestKg: Double?, heightCm: Double) {
             value == null -> Text("Enter your height to see your BMI.", style = T.label, modifier = Modifier.padding(vertical = 4.dp))
             else -> {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(value.clean(1), style = T.display.copy(fontSize = 22.sp))
+                    Text(value.clean(1), style = T.headline)
                     Spacer(Modifier.width(8.dp))
                     Text(bmiCategory(value).lowercase(), style = T.label, modifier = Modifier.padding(bottom = 3.dp))
                 }

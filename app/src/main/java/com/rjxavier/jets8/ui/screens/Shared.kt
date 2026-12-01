@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.Jets8App
 import com.rjxavier.jets8.data.Exercise
 import com.rjxavier.jets8.data.ExerciseType
@@ -57,6 +56,16 @@ fun deltaText(cur: Double, prev: Double, lowerIsBetter: Boolean = false): Pair<S
     val good = if (lowerIsBetter) p < 0 else p > 0
     val arrow = if (p > 0) "▲" else "▼"
     return "$arrow ${abs(p).clean(1)}%" to (if (good) Punk.Green else Punk.Red)
+}
+
+/** Whole-percent change for headline cells ("+12%"), green when better, red when worse. */
+fun shortDelta(cur: Double, prev: Double, lowerIsBetter: Boolean = false): Pair<String, Color> {
+    if (prev <= 0.0) return if (cur > 0) "NEW" to Punk.Pink else "—" to Punk.Faint
+    val p = (cur - prev) / prev * 100
+    val r = kotlin.math.round(p).toInt()
+    if (r == 0) return "±0%" to Punk.Ink
+    val good = if (lowerIsBetter) p < 0 else p > 0
+    return (if (r > 0) "+$r%" else "−${-r}%") to (if (good) Punk.Green else Punk.Red)
 }
 
 enum class Range(val label: String, val long: String, val days: Int?) {
@@ -99,7 +108,7 @@ fun SetRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(Punk.Yellow.copy(alpha = 0.45f)) else Modifier)
+            .then(if (selected) Modifier.background(Punk.Yellow.copy(alpha = if (Punk.isNight) 0.22f else 0.45f)) else Modifier)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 7.dp),
     ) {
@@ -152,7 +161,7 @@ fun ExerciseSelectDialog(
     PunkDialog("SELECT EXERCISE", onDismiss, scrollable = false) {
         PunkField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = "⌕ search")
         Spacer(Modifier.height(10.dp))
-        if (list.isEmpty()) Text("No matches — log some sets first.", style = T.label)
+        if (list.isEmpty()) EmptyLine("No matching exercises with logged sets.")
         LazyColumn(Modifier.heightIn(max = 380.dp)) {
             items(list, key = { it.id }) { ex ->
                 Column {
@@ -182,7 +191,7 @@ fun CompareRow(label: String, cells: List<Pair<String, Color>>, header: Boolean 
         cells.forEach { (t, c) ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (header) Sticker(t, c, fg = onColor(c))
-                else Text(t, style = T.bodyBold.copy(fontSize = 12.sp, color = c), textAlign = TextAlign.End, maxLines = 1)
+                else Text(t, style = T.cell.copy(color = if (c == Color.Unspecified) Punk.Ink else c), textAlign = TextAlign.End, maxLines = 1)
             }
         }
     }
@@ -202,32 +211,29 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
     val pts = remember(sets, metric, range) { dailySeries(sets.filter { range.includes(it.epochDay, t) }, metric) }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text("${metric.label} · ${range.long}", style = T.caps)
-                Text(pts.lastOrNull()?.let { metric.display(it.second, u) } ?: "—", style = T.display.copy(fontSize = 28.sp), maxLines = 1)
-            }
-            if (pts.size >= 2) {
-                val first = pts.first().second
-                val last = pts.last().second
-                val (dt, dc) = deltaText(last, first, metric.lowerIsBetter)
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(dt, style = T.head.copy(color = dc, fontSize = 15.sp))
-                    Text("from ${metric.display(first, u)} · ${pts.size} sessions", style = T.tiny.copy(color = Punk.Faint))
-                    Text("best ${metric.display(bestOf(pts, metric) ?: last, u)}", style = T.tiny.copy(color = Punk.Faint))
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
-        Spacer(Modifier.height(6.dp))
-        LineChart(
-            series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Punk.Led, ex.name)),
-            xLabel = { shortDay(it.toLong()) },
-            yLabel = { metric.axis(it, u) },
-            readout = { _, p -> "${shortDay(p.first.toLong())} · ${metric.display(p.second, u)}" },
+        // Same three-column headline as the Stats overview: latest, change over the range, best.
+        val first = pts.firstOrNull()?.second
+        val last = pts.lastOrNull()?.second
+        val (dt, dc) = if (first != null && last != null && pts.size >= 2) shortDelta(last, first, metric.lowerIsBetter) else "—" to Punk.Faint
+        val best = bestOf(pts, metric)
+        HeadlineStrip(
+            HeadlineCell("LATEST", last?.let { metric.number(it, u) } ?: "—", metric.unit(u), metric.label.lowercase(), Punk.Muted),
+            HeadlineCell("CHANGE", dt, range.long.lowercase(), first?.let { "from ${metric.number(it, u)}" } ?: "", valueColor = dc),
+            HeadlineCell("BEST", best?.let { metric.number(it, u) } ?: "—", metric.unit(u), "${pts.size} sessions", Punk.Muted),
         )
-        Spacer(Modifier.height(4.dp))
-        ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
+        Spacer(Modifier.height(Page.Gap))
+        PunkCard(title = "${metric.label} · ${range.long}") {
+            ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
+            Spacer(Modifier.height(10.dp))
+            LineChart(
+                series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Punk.Led, ex.name)),
+                xLabel = { shortDay(it.toLong()) },
+                yLabel = { metric.axis(it, u) },
+                readout = { _, p -> "${shortDay(p.first.toLong())} · ${metric.display(p.second, u)}" },
+            )
+            Spacer(Modifier.height(10.dp))
+            ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
+            Spacer(Modifier.height(4.dp))
+        }
     }
 }

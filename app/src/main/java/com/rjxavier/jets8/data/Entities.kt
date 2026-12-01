@@ -71,3 +71,9 @@ data class WorkoutDay(
     @PrimaryKey val epochDay: Long,
     val name: String,
 )
+
+/** Query result: one trained day's totals. */
+data class DaySummary(val epochDay: Long, val sets: Int, val exercises: Int)
+
+/** Query result: how many sets an exercise has. */
+data class ExerciseCount(val exerciseId: Long, val sets: Int)

@@ -1,7 +1,11 @@
 package com.rjxavier.jets8.ui.screens
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,18 +15,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.domain.today
 import com.rjxavier.jets8.ui.components.HeaderNav
 import com.rjxavier.jets8.ui.components.inked
+import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val SPOKEN = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 private val JP_MONTHS = listOf("一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月")
 
@@ -61,18 +71,29 @@ fun MonthGrid(
                 onPrev = { onMonthChange(month.minusMonths(1)) },
                 onNext = { onMonthChange(month.plusMonths(1)) },
                 nextEnabled = month < thisMonth,
+                prevLabel = "Previous month",
+                nextLabel = "Next month",
             )
             Spacer(Modifier.height(4.dp))
         }
         Column(Modifier.fillMaxWidth().inked().padding(horizontal = 8.dp, vertical = 8.dp)) {
-            Row {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                    Text(it, style = T.caps, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Row(Modifier.padding(bottom = 6.dp)) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { i, d ->
+                    Text(d, style = T.caps.copy(color = if (i >= 5) Punk.Red else Punk.Muted), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Punk.Hair))
             Spacer(Modifier.height(4.dp))
-            // Cross-fade when paging between months.
-            Crossfade(targetState = month, animationSpec = tween(180), label = "month") { m ->
+            // Months slide in from the side you paged towards.
+            AnimatedContent(
+                targetState = month,
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(Motion.medium()) { it / 4 * dir } + fadeIn(Motion.medium()))
+                        .togetherWith(slideOutHorizontally(Motion.short()) { -it / 4 * dir } + fadeOut(Motion.short()))
+                },
+                label = "month",
+            ) { m ->
                 val offset = m.atDay(1).dayOfWeek.value - 1
                 val days = m.lengthOfMonth()
                 Column {
@@ -83,6 +104,7 @@ fun MonthGrid(
                                 if (dayNum in 1..days) {
                                     val epoch = m.atDay(dayNum).toEpochDay()
                                     DayCell(
+                                        date = m.atDay(dayNum),
                                         dayNum = dayNum,
                                         trained = epoch in trained,
                                         isToday = epoch == t,
@@ -98,12 +120,29 @@ fun MonthGrid(
                     }
                 }
             }
+            // Key for the colours, kept small at the foot of the card.
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                LegendKey(Modifier.background(Punk.Red), "trained")
+                LegendKey(Modifier.background(Punk.Yellow), "today")
+                if (selectedDay != null) LegendKey(Modifier.border(1.5.dp, Punk.Ink), "selected")
+            }
         }
     }
 }
 
 @Composable
+private fun LegendKey(swatch: Modifier, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).then(swatch))
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = T.tiny)
+    }
+}
+
+@Composable
 private fun DayCell(
+    date: LocalDate,
     dayNum: Int,
     trained: Boolean,
     isToday: Boolean,
@@ -115,7 +154,7 @@ private fun DayCell(
     Box(
         modifier
             .aspectRatio(1f)
-            .padding(2.dp)
+            .padding(2.5.dp)
             .alpha(if (enabled || trained) 1f else 0.35f)
             .background(
                 when {
@@ -126,19 +165,26 @@ private fun DayCell(
             )
             .then(
                 when {
-                    isSelected -> Modifier.border(2.dp, Punk.Ink)
+                    isSelected -> Modifier.border(2.5.dp, Punk.Ink)
                     isToday && trained -> Modifier.border(2.5.dp, Punk.Yellow)
                     else -> Modifier
                 },
             )
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = date.format(SPOKEN) + (if (trained) ", trained" else "") + (if (isToday) ", today" else "")
+                if (isSelected) selected = true
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             dayNum.toString(),
-            style = (if (trained) T.chip else T.body).copy(
-                fontSize = 13.sp,
-                color = if (trained) Punk.White else Punk.Ink,
+            style = (if (trained) T.title else T.calDay).copy(
+                color = when {
+                    trained -> Punk.White
+                    isToday -> Punk.Black
+                    else -> Punk.Ink
+                },
             ),
         )
     }

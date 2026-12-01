@@ -21,8 +21,8 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <sub><b>Track a set</b></sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/graph.png" width="200" alt="Estimated 1RM progress graph"><br>
-      <sub><b>Progress graph</b></sub>
+      <img src="docs/screenshots/graph.png" width="200" alt="Exercise analysis with estimated 1RM graph"><br>
+      <sub><b>Exercise analysis</b></sub>
     </td>
   </tr>
   <tr>
@@ -43,6 +43,21 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <sub><b>Settings</b></sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/records.png" width="200" alt="Personal records as headline cards"><br>
+      <sub><b>Records</b></sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/edit.png" width="200" alt="Editing an exercise"><br>
+      <sub><b>Edit exercise</b></sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/screenshots/night.png" width="200" alt="Training log in night mode"><br>
+      <sub><b>Night mode</b></sub>
+    </td>
+    <td></td>
+  </tr>
 </table>
 
 ## Features
@@ -51,12 +66,12 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 - Daily training log with date navigation and a calendar jump, and **collapsible exercise cards** that fold down to a one-line summary. Logging stops at today, so workouts can't be entered for future dates.
 - **Named workouts**: give each day's session a name such as "Chest & Tri Day" or "Push", typed in or picked from quick picks
 - **Copy any past workout**: pick a day from your recent workouts or a calendar, preview it, and copy all its sets (and its name) into the day you're on
-- Exercise library of about 55 seeded exercises in 8 categories, plus custom exercises and categories
+- Exercise library of about 55 seeded exercises in 8 categories, plus custom exercises and categories. Hold an exercise in the picker (or tap ✎ on its screen) to rename it, move it to another category, change its tracking type or delete it.
 - Four tracking types: weight × reps, reps only, distance + time, and time only
 - Big −/+ steppers with a configurable weight increment. Inputs prefill from your last set.
-- Tap any set to edit or delete it, and add an optional note to each set
+- Tap any set to edit or delete it, and add an optional note to each set. Deletes are instant with an UNDO bar instead of "are you sure?" dialogs.
 - Previous-session reference panel: tap a set there to load its values
-- Rest timer that can auto-start after each set. Pick 1:00, 1:30, 2:00 or 3:00, or set a **custom length** from 0:05 to 10:00. It survives screen changes, offers ±15s and skip, and vibrates and beeps at zero.
+- Rest timer that can auto-start after each set. Pick 1:00, 1:30 or 2:00, or set a **custom length** from 0:05 to 10:00. It survives screen changes, offers ±15s and skip, and vibrates and beeps at zero.
 - A note field that stays out of the way behind a "+ note" link
 
 **Progress**
@@ -77,6 +92,11 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 - **BMI calculator** from your latest weight and a saved height (cm or inches), with the WHO bands on a scale
 
 **System**
+- Day, night, or follow-the-phone theme
+- Launcher shortcut: long-press the icon for "Add exercise" to today
+- Haptic taps on steppers, saves and new personal bests (no extra permission)
+- Screen-reader labels on every icon button; text scales with the system font size up to 1.3x
+- Android backup includes the workout database and settings
 - Metric/imperial toggle. Data is stored in metric and converted for display.
 - CSV export of workouts and body weight via the Android file picker
 - CSV import that accepts JETS8 exports, plus CSVs from other gym logs that use the same columns. Workout names are included in JETS8 exports.
@@ -98,6 +118,11 @@ A sleek Shibuya-punk look:
 
 Fonts: Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Open Font License 1.1.
 
+## Tests
+
+- `./gradlew test` runs the JVM unit tests (CSV, formatting, stats).
+- `./gradlew connectedDebugAndroidTest` runs the Room migration test on a device or emulator.
+
 ## Run it
 
 1. Open the project folder in **Android Studio** (Ladybug or newer) with File → Open.
@@ -117,9 +142,10 @@ app/src/main/java/com/rjxavier/jets8/
 ├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)
 ├── timer/     RestTimer (app-wide coroutine timer)
 └── ui/
-    ├── AppRoot.kt       navigation, bottom bar, rest-timer bar
-    ├── theme/           palette and fonts
-    ├── components/      cards, cel-shaded buttons, underline tabs and chips, segmented toggles, LED steppers and strips, header bands, dialogs, textures; splash
+    ├── AppRoot.kt       navigation, bottom bar, rest-timer bar, undo bar
+    ├── state/           one ViewModel per screen; heavy stats run off the main thread
+    ├── theme/           day and night palettes, text styles, motion timings, fonts
+    ├── components/      Basics, Cards (incl. headline cards), Controls, Headers, Dialogs, Feedback (undo + haptics), Modifiers, StreetPrint, Splash
     ├── charts/          LineChart (multi-series, tap-to-inspect), BarChart
     └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings, MonthGrid, workout dialogs
 ```

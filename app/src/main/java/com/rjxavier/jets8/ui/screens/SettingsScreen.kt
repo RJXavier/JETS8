@@ -15,10 +15,11 @@ import com.rjxavier.jets8.domain.clean
 import com.rjxavier.jets8.domain.fmtDuration
 import com.rjxavier.jets8.domain.parseHms
 import com.rjxavier.jets8.ui.components.*
+import com.rjxavier.jets8.ui.state.SettingsViewModel
+import com.rjxavier.jets8.ui.state.appViewModel
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.onPage
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private const val REST_MIN = 5
@@ -29,46 +30,41 @@ private val REST_PRESETS = listOf(60, 90, 120)
 fun SettingsScreen() {
     val app = rememberApp()
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val imperial by app.prefs.imperial.collectAsState()
     val step by app.prefs.weightStep.collectAsState()
     val rest by app.prefs.restSeconds.collectAsState()
     val autoRest by app.prefs.autoRest.collectAsState()
-    val allSets by app.repo.allSets.collectAsState(initial = emptyList())
-    val exercises by app.repo.exercises.collectAsState(initial = emptyList())
-    val body by app.repo.bodyWeights.collectAsState(initial = emptyList())
+    val vm = appViewModel { SettingsViewModel(it.repo) }
+    val setCount by vm.setCount.collectAsState()
+    val exerciseCount by vm.exerciseCount.collectAsState()
+    val bodyCount by vm.bodyCount.collectAsState()
+    val theme by app.prefs.theme.collectAsState()
     var confirmWipe by remember { mutableStateOf(false) }
     // CUSTOM stays selected once chosen, even if the value happens to match a preset.
     var custom by remember { mutableStateOf(rest !in REST_PRESETS) }
 
     val exportWorkouts = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { app.repo.exportWorkouts(ctx, uri) }
-                .onSuccess { ctx.toast("EXPORTED $it SETS") }
-                .onFailure { ctx.toast("EXPORT FAILED: ${it.message}") }
-        }
+        if (uri != null) vm.run({ app.repo.exportWorkouts(ctx, uri) }, { "EXPORTED $it SETS" }, "EXPORT FAILED") { ctx.toast(it) }
     }
     val exportBody = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { app.repo.exportBody(ctx, uri) }
-                .onSuccess { ctx.toast("EXPORTED $it ENTRIES") }
-                .onFailure { ctx.toast("EXPORT FAILED: ${it.message}") }
-        }
+        if (uri != null) vm.run({ app.repo.exportBody(ctx, uri) }, { "EXPORTED $it ENTRIES" }, "EXPORT FAILED") { ctx.toast(it) }
     }
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { app.repo.importCsv(ctx, uri) }
-                .onSuccess { ctx.toast(it) }
-                .onFailure { ctx.toast("IMPORT FAILED: ${it.message}") }
-        }
+        if (uri != null) vm.run({ app.repo.importCsv(ctx, uri) }, { it }, "IMPORT FAILED") { ctx.toast(it) }
     }
 
     val steps = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "SYS", jp = "設定")
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            SectionLabel("UNITS")
+        AppHeader(section = "SYSTEM", jp = "設定")
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(Page.Margin)) {
+            SectionLabel("LOOK")
+            PunkCard {
+                ToggleRow("Theme", listOf("AUTO", "DAY", "NIGHT"), theme) { app.prefs.setTheme(it) }
+                Text("AUTO follows your phone's dark mode.", style = T.tiny.copy(color = Punk.Faint), modifier = Modifier.padding(bottom = 6.dp))
+            }
+
+            SectionLabel("UNITS", Modifier.padding(top = 10.dp))
             PunkCard {
                 ToggleRow("Units", listOf("KG · KM", "LB · MI"), if (imperial) 1 else 0) { app.prefs.setImperial(it == 1) }
                 Hairline()
@@ -99,7 +95,7 @@ fun SettingsScreen() {
                 ToggleRow("Auto-start after a set", listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
             }
 
-            SectionLabel("DATA · ${allSets.size} SETS · ${exercises.size} EXERCISES · ${body.size} BODY", Modifier.padding(top = 10.dp))
+            SectionLabel("DATA · $setCount SETS · $exerciseCount EXERCISES · $bodyCount BODY", Modifier.padding(top = 10.dp))
             PunkCard {
                 KeyValueRow("Export workouts", onClick = { exportWorkouts.launch("jets8_workouts_${LocalDate.now()}.csv") }) {
                     Text(".csv ›", style = T.tiny.copy(color = Punk.Faint))
@@ -134,7 +130,7 @@ fun SettingsScreen() {
             message = "Permanently delete every logged set and body-weight entry? Exercises are kept. Export a backup first — this cannot be undone.",
             confirmText = "WIPE",
             onConfirm = {
-                scope.launch { app.repo.wipeLogs(); ctx.toast("LOGS WIPED") }
+                vm.run({ app.repo.wipeLogs() }, { "LOGS WIPED" }, "WIPE FAILED") { ctx.toast(it) }
                 confirmWipe = false
             },
             onDismiss = { confirmWipe = false },

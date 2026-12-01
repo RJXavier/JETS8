@@ -1,0 +1,5 @@
+<resources>
+    <!-- Night page colour, so the window behind the app matches when the phone is in dark mode. -->
+    <color name="base">#FF141312</color>
+    <color name="splash">#FF1B1A18</color>
+</resources>

@@ -47,6 +47,24 @@ enum class Metric(val label: String) {
         TOTAL_REPS, MAX_REPS -> v.clean(0)
     }
 
+    /** The value without its unit, for headline numbers that show the unit underneath. */
+    fun number(v: Double, u: Units): String = when (this) {
+        EST_1RM, MAX_WEIGHT -> u.w(v).clean(1)
+        VOLUME -> compact(u.w(v))
+        DISTANCE -> u.d(v).clean(2)
+        DURATION -> fmtDuration(v.toInt())
+        PACE -> fmtDuration(u.pace(v).toInt())
+        TOTAL_REPS, MAX_REPS -> v.clean(0)
+    }
+
+    fun unit(u: Units): String = when (this) {
+        EST_1RM, MAX_WEIGHT, VOLUME -> u.wUnit
+        DISTANCE -> u.dUnit
+        DURATION -> "time"
+        PACE -> "per ${u.dUnit}"
+        TOTAL_REPS, MAX_REPS -> "reps"
+    }
+
     /** Short label for chart axes. */
     fun axis(v: Double, u: Units): String = when (this) {
         EST_1RM, MAX_WEIGHT -> u.w(v).clean(0)

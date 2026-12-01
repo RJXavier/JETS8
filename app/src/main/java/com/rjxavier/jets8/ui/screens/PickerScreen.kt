@@ -4,37 +4,38 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rjxavier.jets8.data.Category
 import com.rjxavier.jets8.data.Exercise
-import com.rjxavier.jets8.data.ExerciseType
 import com.rjxavier.jets8.ui.components.*
+import com.rjxavier.jets8.ui.state.PickerViewModel
+import com.rjxavier.jets8.ui.state.appViewModel
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.catColor
-import com.rjxavier.jets8.ui.theme.onColor
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
-    val app = rememberApp()
+    val vm = appViewModel { PickerViewModel(it.repo) }
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val exercises by app.repo.exercises.collectAsState(initial = emptyList())
-    val categories by app.repo.categories.collectAsState(initial = emptyList())
+    val exercises by vm.exercises.collectAsState()
+    val categories by vm.categories.collectAsState()
+    val counts by vm.counts.collectAsState()
 
-    var query by remember { mutableStateOf("") }
-    var catFilter by remember { mutableStateOf<Long?>(null) }
+    // Saved, so the search and category are still there when you come back from an exercise.
+    var query by rememberSaveable { mutableStateOf("") }
+    var catFilter by rememberSaveable { mutableStateOf<Long?>(null) }
     var showNew by remember { mutableStateOf(false) }
-    var toDelete by remember { mutableStateOf<Exercise?>(null) }
+    var editing by remember { mutableStateOf<Exercise?>(null) }
 
     val filtered = remember(exercises, query, catFilter) {
         exercises.filter { (catFilter == null || it.categoryId == catFilter) && it.name.contains(query.trim(), ignoreCase = true) }
@@ -49,7 +50,7 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             "SELECT EXERCISE", null, onBack,
-            actions = { TextAction("+", { showNew = true }, style = T.display, color = Punk.Red) },
+            actions = { TextAction("+", { showNew = true }, style = T.display, color = Punk.Red, description = "New exercise") },
             below = {
                 Column(Modifier.padding(horizontal = 14.dp)) {
                     PunkField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "⌕ search ${exercises.size} exercises")
@@ -60,108 +61,76 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
                 }
             },
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin),
+            verticalArrangement = Arrangement.spacedBy(Page.Gap),
+        ) {
+            // Each category is a section label over one card, like the lists on the other screens.
             groups.forEach { (cat, list) ->
-                item(key = "h${cat?.id}") { SectionLabel("${cat?.name ?: "Other"} · ${list.size}", Modifier.padding(top = 6.dp)) }
-                items(list, key = { it.id }) { ex -> Column {
-                    if (list.first() != ex) Hairline()
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(onClick = { onPick(ex.id) }, onLongClick = { toDelete = ex })
-                            .padding(vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Dot(catColor(ex.categoryId))
-                        Spacer(Modifier.width(10.dp))
-                        Text(ex.name, style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(typeTag(ex.type), style = T.tiny.copy(color = Punk.Faint))
+                item(key = "c${cat?.id}") {
+                    Column(Modifier.animateItem()) {
+                        SectionLabel("${cat?.name ?: "Other"} · ${list.size}")
+                        PunkCard {
+                            list.forEachIndexed { i, ex ->
+                                if (i > 0) Hairline()
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(onClick = { onPick(ex.id) }, onLongClick = { editing = ex })
+                                        .semantics { onLongClick(label = "Edit") { editing = ex; true } }
+                                        .padding(vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Dot(catColor(ex.categoryId))
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(ex.name, style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(typeTag(ex.type), style = T.tiny.copy(color = Punk.Faint))
+                                }
+                            }
+                        }
                     }
-                } }
+                }
             }
             if (filtered.isEmpty()) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                item(key = "none") {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp).animateItem(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("No match in the library.", style = T.label)
                         Spacer(Modifier.height(10.dp))
                         PunkButton("+ CREATE \"${query.trim().uppercase()}\"", { showNew = true }, style = BtnStyle.SECONDARY)
                     }
                 }
             } else {
-                item { Hint("hold an exercise to delete it", Modifier.padding(vertical = 14.dp)) }
+                item(key = "hint") { Hint("hold an exercise to edit or delete it", Modifier.padding(vertical = 4.dp)) }
             }
         }
     }
 
     if (showNew) {
-        NewExerciseDialog(
-            initialName = query.trim(),
+        ExerciseDialog(
             categories = categories,
+            initialName = query.trim(),
             preselect = catFilter,
             onDismiss = { showNew = false },
-            onCreate = { name, catId, newCat, type ->
-                scope.launch {
-                    val id = app.repo.addExercise(name, catId, newCat, type)
+            onSave = { name, catId, newCat, type ->
+                vm.editor.create(name, catId, newCat, type) { id ->
                     if (id > 0) { showNew = false; onPick(id) } else ctx.toast("NAME ALREADY EXISTS")
                 }
             },
         )
     }
-    toDelete?.let { ex ->
-        ConfirmDialog(
-            title = "DELETE EXERCISE",
-            message = "Delete ${ex.name} and ALL of its logged sets? This cannot be undone.",
-            onConfirm = { scope.launch { app.repo.deleteExercise(ex) }; toDelete = null },
-            onDismiss = { toDelete = null },
+    editing?.let { ex ->
+        ExerciseDialog(
+            categories = categories,
+            editing = ex,
+            loggedSets = counts[ex.id] ?: 0,
+            onDismiss = { editing = null },
+            onSave = { name, catId, newCat, type ->
+                vm.editor.update(ex, name, catId, newCat, type) { ok ->
+                    if (ok) editing = null else ctx.toast("NAME ALREADY EXISTS")
+                }
+            },
+            onDelete = { vm.editor.delete(ex); editing = null },
         )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NewExerciseDialog(
-    initialName: String,
-    categories: List<Category>,
-    preselect: Long?,
-    onDismiss: () -> Unit,
-    onCreate: (name: String, categoryId: Long?, newCategory: String, type: ExerciseType) -> Unit,
-) {
-    var name by remember { mutableStateOf(initialName) }
-    var catId by remember { mutableStateOf(preselect ?: categories.firstOrNull()?.id) }
-    var newCat by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(ExerciseType.WEIGHT_REPS) }
-
-    PunkDialog("NEW EXERCISE", onDismiss) {
-        Text("NAME", style = T.caps)
-        PunkField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "e.g. Cable fly")
-        Spacer(Modifier.height(14.dp))
-        Text("CATEGORY", style = T.caps)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            categories.forEach { c ->
-                BoxChip(
-                    c.name.uppercase(), selected = newCat.isBlank() && catId == c.id, onClick = { catId = c.id; newCat = "" },
-                    selBg = catColor(c.id), selFg = onColor(catColor(c.id)),
-                )
-            }
-        }
-        PunkField(newCat, { newCat = it }, Modifier.fillMaxWidth(), placeholder = "or type a new category")
-        Spacer(Modifier.height(14.dp))
-        Text("TRACKING TYPE", style = T.caps)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ExerciseType.entries.forEach { t -> BoxChip(t.label, selected = type == t, onClick = { type = t }) }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row {
-            PunkButton("CANCEL", onDismiss, Modifier.weight(1f), BtnStyle.SECONDARY)
-            Spacer(Modifier.width(8.dp))
-            PunkButton(
-                "CREATE",
-                { onCreate(name.trim(), catId, newCat.trim(), type) },
-                Modifier.weight(1f),
-                enabled = name.isNotBlank() && (catId != null || newCat.isNotBlank()),
-            )
-        }
     }
 }

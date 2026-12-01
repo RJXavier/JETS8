@@ -1,7 +1,6 @@
 package com.rjxavier.jets8.ui.charts
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,8 +23,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.ui.components.ledBoard
+import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import kotlin.math.abs
@@ -50,7 +49,7 @@ fun LineChart(
     val all = series.flatMap { it.points }
     if (all.isEmpty()) {
         Box(modifier.fillMaxWidth().height(height).ledBoard(), contentAlignment = Alignment.Center) {
-            Text("NO SIGNAL — LOG MORE DATA", style = T.led.copy(fontSize = 14.sp))
+            Text("NO SIGNAL — LOG MORE DATA", style = T.ledSmall)
         }
         return
     }
@@ -70,7 +69,7 @@ fun LineChart(
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(series) {
         reveal.snapTo(0f)
-        reveal.animateTo(1f, tween(450))
+        reveal.animateTo(1f, Motion.long())
     }
     val sel: Pair<ChartSeries, Pair<Double, Double>>? = selected?.let { (si, pi) ->
         series.getOrNull(si)?.let { s -> s.points.getOrNull(pi)?.let { p -> s to p } }
@@ -148,7 +147,7 @@ fun LineChart(
                         val r = 3.5.dp.toPx()
                         s.points.forEach { p ->
                             val tl = Offset(px(p.first) - r, py(p.second) - r)
-                            drawRect(if (primary) Punk.Red else Punk.Ink, tl, Size(r * 2, r * 2))
+                            drawRect(if (primary) Punk.Red else Punk.Black, tl, Size(r * 2, r * 2))
                             drawRect(s.color, tl, Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
                         }
                     }
@@ -203,7 +202,7 @@ fun BarChart(
     val grow = remember { Animatable(0f) }
     LaunchedEffect(values) {
         grow.snapTo(0f)
-        grow.animateTo(1f, tween(350))
+        grow.animateTo(1f, Motion.long())
     }
     val maxV = (values.maxOrNull() ?: 0.0).coerceAtLeast(1e-9)
     Column(modifier.fillMaxWidth()) {
@@ -230,7 +229,7 @@ fun BarChart(
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Text(
                 "${labels.getOrElse(selected) { "" }} · ${valueLabel(values.getOrElse(selected) { 0.0 })}",
-                style = T.bodyBold.copy(fontSize = 12.sp), modifier = Modifier.weight(1f),
+                style = T.cell, modifier = Modifier.weight(1f),
             )
             Text("${labels.firstOrNull().orEmpty()} – ${labels.lastOrNull().orEmpty()}", style = T.tiny.copy(color = Punk.Faint))
         }
