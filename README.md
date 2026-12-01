@@ -34,10 +34,6 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <img src="docs/screenshots/body.png" width="200" alt="Body weight trend and BMI"><br>
       <sub><b>Body</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/settings.png" width="200" alt="Settings with units, rest timer and CSV backup"><br>
-      <sub><b>Settings</b></sub>
-    </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="25%">
