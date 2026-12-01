@@ -17,10 +17,6 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
       <sub><b>Training log</b></sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/track.png" width="200" alt="Logging a set with LED steppers"><br>
-      <sub><b>Track a set</b></sub>
-    </td>
-    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/graph.png" width="200" alt="Exercise analysis with estimated 1RM graph"><br>
       <sub><b>Exercise analysis</b></sub>
     </td>
