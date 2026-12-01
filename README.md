@@ -8,47 +8,46 @@ Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are draw
 
 <table>
   <tr>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/splash.png" width="200" alt="Sticker-slam launch splash"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/splash.png" width="240" alt="Sticker-slam launch splash"><br>
       <sub><b>Splash</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/log.png" width="200" alt="Training log with collapsible exercise cards"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/log.png" width="240" alt="Training log with collapsible exercise cards"><br>
       <sub><b>Training log</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/graph.png" width="200" alt="Exercise analysis with estimated 1RM graph"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/graph.png" width="240" alt="Exercise analysis with estimated 1RM graph"><br>
       <sub><b>Exercise analysis</b></sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/calendar.png" width="200" alt="Month calendar with trained days"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/calendar.png" width="240" alt="Month calendar with trained days"><br>
       <sub><b>Calendar</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/analytics.png" width="200" alt="Stats overview, weekly volume and training split"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/analytics.png" width="240" alt="Stats overview, weekly volume and training split"><br>
       <sub><b>Stats</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/body.png" width="200" alt="Body weight trend and BMI"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/body.png" width="240" alt="Body weight trend and BMI"><br>
       <sub><b>Body</b></sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/records.png" width="200" alt="Personal records as headline cards"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/records.png" width="240" alt="Personal records as headline cards"><br>
       <sub><b>Records</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/edit.png" width="200" alt="Editing an exercise"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/edit.png" width="240" alt="Editing an exercise"><br>
       <sub><b>Edit exercise</b></sub>
     </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/screenshots/night.png" width="200" alt="Training log in night mode"><br>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/night.png" width="240" alt="Training log in night mode"><br>
       <sub><b>Night mode</b></sub>
     </td>
-    <td></td>
   </tr>
 </table>
 
