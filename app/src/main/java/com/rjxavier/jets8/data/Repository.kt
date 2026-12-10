@@ -17,9 +17,14 @@ class Repository(private val db: AppDatabase) {
     val trainedDays: Flow<List<Long>> = dao.trainedDays()
     val bodyWeights: Flow<List<BodyWeight>> = dao.bodyWeights()
     val workoutDays: Flow<List<WorkoutDay>> = dao.workoutDays()
+    val dayExerciseNames: Flow<Map<Long, List<String>>> = dao.dayExerciseNames().map { l -> l.groupBy({ it.epochDay }, { it.name }) }
     val daySummaries: Flow<List<DaySummary>> = dao.daySummaries()
     val exerciseCounts: Flow<Map<Long, Int>> = dao.exerciseCounts().map { list -> list.associate { it.exerciseId to it.sets } }
+    val exerciseDays: Flow<List<ExerciseDay>> = dao.exerciseDays()
     val setCount: Flow<Int> = dao.setCount()
+    val allSets: Flow<List<WorkoutSet>> = dao.allSets()
+    val routines: Flow<List<Routine>> = dao.routines()
+    val routineItems: Flow<List<RoutineItem>> = dao.allRoutineItems()
 
     private val csv = CsvIO(dao)
 
@@ -29,11 +34,82 @@ class Repository(private val db: AppDatabase) {
     fun workoutDay(day: Long): Flow<WorkoutDay?> = dao.workoutDay(day)
     fun setsSince(day: Long): Flow<List<WorkoutSet>> = dao.setsSince(day)
     fun historyOfExercisesOn(day: Long): Flow<List<WorkoutSet>> = dao.historyOfExercisesOn(day)
+    fun plannedOn(day: Long): Flow<List<RoutineItem>> = dao.plannedOn(day)
+    fun routine(id: Long): Flow<Routine?> = dao.routine(id)
+    fun routineItems(id: Long): Flow<List<RoutineItem>> = dao.routineItems(id)
 
-    /** Names a day's workout; a blank name removes it. */
-    suspend fun setWorkoutName(day: Long, name: String) {
+    /**
+     * The routine to do next on [day]: of those followed in the 4 weeks before it, the one done
+     * longest ago, so Push, Pull, Legs comes round in order. Null when none were followed.
+     */
+    fun nextRoutine(day: Long): Flow<Routine?> =
+        kotlinx.coroutines.flow.combine(dao.routineUse(day, day - 28), dao.routines()) { use, all ->
+            val byId = all.associateBy { it.id }
+            use.filter { it.routineId in byId }.minByOrNull { it.lastDay }?.let { byId[it.routineId] }
+        }
+
+    /** Names a day's workout; a blank name removes it (but keeps a started routine). */
+    suspend fun setWorkoutName(day: Long, name: String): Unit = db.withTransaction {
         val n = name.trim()
-        if (n.isEmpty()) dao.deleteWorkoutDay(day) else dao.upsertWorkoutDay(WorkoutDay(day, n))
+        val routineId = dao.workoutDayOnce(day)?.routineId
+        when {
+            n.isNotEmpty() -> dao.upsertWorkoutDay(WorkoutDay(day, n, routineId))
+            routineId != null -> dao.upsertWorkoutDay(WorkoutDay(day, "", routineId))
+            else -> dao.deleteWorkoutDay(day)
+        }
+    }
+
+    // ---- routines
+
+    suspend fun createRoutine(name: String): Long = dao.insertRoutine(Routine(name = name.trim().ifEmpty { "New routine" }))
+
+    /** Saves [day]'s logged exercises, in order, as a new routine with matching sets and reps. */
+    suspend fun createRoutineFromDay(day: Long, name: String): Long = db.withTransaction {
+        val id = dao.insertRoutine(Routine(name = name.trim().ifEmpty { "New routine" }))
+        val grouped = dao.setsOnDayOnce(day).groupBy { it.exerciseId }
+        dao.insertRoutineItems(
+            grouped.entries.mapIndexed { i, (exId, sets) ->
+                // Target reps: what most sets hit, so one failed last set doesn't lower it.
+                val reps = sets.map { it.reps }.filter { it > 0 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: 0
+                RoutineItem(routineId = id, exerciseId = exId, position = i, sets = sets.size, reps = reps)
+            },
+        )
+        id
+    }
+
+    suspend fun renameRoutine(r: Routine, name: String) = dao.updateRoutine(r.copy(name = name.trim().ifEmpty { r.name }))
+    suspend fun deleteRoutine(r: Routine) = dao.deleteRoutine(r)
+
+    /** Adds an exercise at the end of a routine. One that's already in it isn't added twice. */
+    suspend fun addToRoutine(routineId: Long, exerciseId: Long): Unit = db.withTransaction {
+        val items = dao.routineItemsOnce(routineId)
+        if (items.any { it.exerciseId == exerciseId }) return@withTransaction
+        dao.insertRoutineItem(RoutineItem(routineId = routineId, exerciseId = exerciseId, position = (items.maxOfOrNull { it.position } ?: -1) + 1))
+    }
+
+    suspend fun updateRoutineItem(i: RoutineItem) = dao.updateRoutineItems(listOf(i))
+    suspend fun removeFromRoutine(i: RoutineItem) = dao.deleteRoutineItem(i)
+
+    /** Moves an item one place up ([delta] = -1) or down (+1). */
+    suspend fun moveRoutineItem(item: RoutineItem, delta: Int): Unit = db.withTransaction {
+        val list = dao.routineItemsOnce(item.routineId).toMutableList()
+        val from = list.indexOfFirst { it.id == item.id }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return@withTransaction
+        list.add(to, list.removeAt(from))
+        dao.updateRoutineItems(list.mapIndexed { i, it -> it.copy(position = i) })
+    }
+
+    /** Follows [routineId] on [day]. The day takes the routine's name unless it already has one. */
+    suspend fun startRoutine(day: Long, routineId: Long): Unit = db.withTransaction {
+        val r = dao.routineOnce(routineId) ?: return@withTransaction
+        val cur = dao.workoutDayOnce(day)
+        dao.upsertWorkoutDay(WorkoutDay(day, cur?.name?.takeIf { it.isNotBlank() } ?: r.name, routineId))
+    }
+
+    suspend fun stopRoutine(day: Long): Unit = db.withTransaction {
+        val cur = dao.workoutDayOnce(day) ?: return@withTransaction
+        if (cur.name.isBlank()) dao.deleteWorkoutDay(day) else dao.upsertWorkoutDay(cur.copy(routineId = null))
     }
 
     suspend fun seedIfEmpty(): Unit = db.withTransaction {
@@ -90,8 +166,9 @@ class Repository(private val db: AppDatabase) {
         if (sets.isEmpty()) return@withTransaction 0
         val now = System.currentTimeMillis()
         dao.insertSets(sets.mapIndexed { i, s -> s.copy(id = 0, epochDay = toDay, note = "", createdAt = now + i) })
-        val srcName = dao.workoutDayOnce(fromDay)?.name
-        if (srcName != null && dao.workoutDayOnce(toDay) == null) dao.upsertWorkoutDay(WorkoutDay(toDay, srcName))
+        val srcName = dao.workoutDayOnce(fromDay)?.name?.takeIf { it.isNotBlank() }
+        val target = dao.workoutDayOnce(toDay)
+        if (srcName != null && target?.name.isNullOrBlank()) dao.upsertWorkoutDay(WorkoutDay(toDay, srcName, target?.routineId))
         sets.size
     }
 
@@ -107,6 +184,7 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun exportWorkouts(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportWorkouts(ctx, uri) }
     suspend fun exportBody(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportBody(ctx, uri) }
+    suspend fun exportRoutines(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportRoutines(ctx, uri) }
     suspend fun importCsv(ctx: Context, uri: Uri): String {
         val text = withContext(Dispatchers.IO) {
             ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }

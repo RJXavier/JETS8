@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,12 +35,12 @@ import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 
 /**
- * Header band for the main tabs: halftone paper with the JETS8 logo, the section name and
+ * Header band for the main tabs: textured paper with the JETS8 logo, the section name and
  * a Japanese label, optional extra content (date or month navigation), and a red rule.
  */
 @Composable
 fun AppHeader(section: String?, jp: String, content: (@Composable ColumnScope.() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().halftone()) {
+    Column(Modifier.fillMaxWidth().headerTexture()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (content != null) 2.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -74,7 +75,7 @@ fun HeaderNav(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     nextEnabled: Boolean = true,
-    kickerColor: Color = Punk.Red,
+    kickerColor: Color = Punk.RedText,
     prevLabel: String = "Previous",
     nextLabel: String = "Next",
     onTitleClick: (() -> Unit)? = null,
@@ -91,8 +92,9 @@ fun HeaderNav(
             ).padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(kicker.uppercase(), style = T.caps.copy(color = kickerColor), maxLines = 1)
+            // Title first, its label under it in small red caps.
             if (titleContent != null) titleContent() else Text(title.uppercase(), style = T.navTitle, maxLines = 1)
+            Text(kicker.uppercase(), style = T.caps.copy(color = kickerColor), maxLines = 1)
         }
         Arrow("›", nextLabel, nextEnabled, onNext)
     }
@@ -101,14 +103,19 @@ fun HeaderNav(
 /** A 48dp ‹ or › button, announced by [label] rather than the glyph. */
 @Composable
 fun Arrow(glyph: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    // Off (e.g. no next month yet): a dashed key at 30%, so it reads as unavailable, not as text.
     Box(
         Modifier
             .size(Ctl.Height)
-            .alpha(if (enabled) 1f else 0.25f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label; if (!enabled) disabled() },
         contentAlignment = Alignment.Center,
-    ) { Text(glyph, style = T.arrow, modifier = Modifier.clearAndSetSemantics { }) }
+    ) {
+        Box(
+            Modifier.size(34.dp).alpha(if (enabled) 1f else 0.3f).then(if (enabled) Modifier else Modifier.dashedBorder(color = Punk.Ink)),
+            contentAlignment = Alignment.Center,
+        ) { glyphOf(glyph)?.let { InkIcon(it, Punk.Ink, 22.dp) } ?: Text(glyph, style = T.arrow, modifier = Modifier.clearAndSetSemantics { }) }
+    }
 }
 
 /** Header for pushed (non-tab) screens, with optional underline tabs. */
@@ -120,14 +127,14 @@ fun ScreenHeader(
     actions: @Composable RowScope.() -> Unit = {},
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().background(Punk.Screen)) {
+    Column(Modifier.fillMaxWidth().headerTexture()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) Arrow("‹", "Back", true, onBack) else Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(title.uppercase(), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title.uppercase(), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.ticker())
                 if (subtitle != null) Text(subtitle.uppercase(), style = T.caps, maxLines = 1)
             }
             actions()

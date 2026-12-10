@@ -45,4 +45,13 @@ class FormatTest {
         val monday = LocalDate.of(2026, 11, 23).toEpochDay()
         assertEquals(monday, weekStart(monday))
     }
+
+    @Test fun unitsCanBeMixed() {
+        val u = Units(lb = false, mi = true, inch = false)
+        assertEquals(100.0, u.w(100.0), 1e-9)
+        assertEquals("kg", u.wUnit)
+        assertEquals(6.21371192, u.d(10.0), 1e-6)
+        assertEquals("mph", u.sUnit)
+        assertEquals("km/h", Units(true, false, true).sUnit)
+    }
 }

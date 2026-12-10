@@ -2,6 +2,7 @@ package com.rjxavier.jets8.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.data.Category
@@ -33,11 +36,10 @@ import com.rjxavier.jets8.ui.state.StatsViewModel
 import com.rjxavier.jets8.ui.state.appViewModel
 import com.rjxavier.jets8.ui.theme.Motion
 import com.rjxavier.jets8.ui.theme.Punk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.catColor
-import com.rjxavier.jets8.ui.theme.onPage
-
 @Composable
 fun ProgressScreen() {
     val vm = appViewModel { StatsViewModel(it.repo) }
@@ -61,6 +63,7 @@ fun ProgressScreen() {
     }
 
     var showCompare by rememberSaveable { mutableStateOf(false) }
+    var side by rememberSaveable { mutableIntStateOf(0) } // 0 = lifts, 1 = cardio
     val a = exMap[exA]
     val b = exMap[exB]
     val setsA by remember(a?.id) { a?.let { vm.setsFor(it.id) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -77,9 +80,15 @@ fun ProgressScreen() {
             contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin),
             verticalArrangement = Arrangement.spacedBy(Page.Gap),
         ) {
+            item(key = "side") { Segmented(listOf("LIFTS", "CARDIO"), side) { side = it } }
+            if (side == 1) {
+                item(key = "cardio") { CardioPanel(data, exMap, categories) }
+                return@LazyColumn
+            }
             item(key = "overview") { OverviewPanel(data, u) }
             item(key = "weekly") { WeeklyPanel(data, u) }
             item(key = "split") { SplitPanel(data.recent, exMap, categories) }
+            item(key = "muscles") { WeekMusclePanel(data.recent, exMap, categories) }
             item(key = "toggle") {
                 PunkButton(
                     if (showCompare) "HIDE EXERCISE ANALYSIS" else "EXERCISE ANALYSIS ›",
@@ -89,7 +98,7 @@ fun ProgressScreen() {
             if (showCompare) {
                 item(key = "pickers") {
                     Column(Modifier.animateItem()) {
-                        ChipRow(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
+                        Segmented(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
                         Spacer(Modifier.height(Page.Gap))
                         SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "Select…", Punk.Led) { picking = 1 }
                         AnimatedVisibility(
@@ -159,19 +168,20 @@ private fun OverviewPanel(data: StatsData, u: Units) {
         else -> "best ${data.bestStreak}"
     }
 
-    Column {
-        // Three equal columns, each label · number · unit · change, so the numbers line up.
-        HeadlineStrip(
-            HeadlineCell("SESSIONS", "$s30", "last 30 days", d1, c1),
-            HeadlineCell("VOLUME", compact(u.w(v30)), "${u.wUnit} · 30 days", d2, c2),
-            HeadlineCell("STREAK", "$streak", if (streak == 1) "week" else "weeks", streakNote),
-        )
-        Spacer(Modifier.height(6.dp))
-        Row {
-            Text("${data.trainedDays.size} all time · ${last30.size} sets in 30 days ", style = T.tiny.copy(color = Punk.Muted).onPage())
-            Text(d3, style = T.tiny.copy(color = c3).onPage())
-        }
-    }
+    // One tile, split into sections: volume and sessions lead, the streak sits dark below.
+    SectionedTile(
+        listOf(
+            listOf(
+                TileCell("VOLUME · 30D", compact(u.w(v30)), u.wUnit, "$d2 vs prev", c2, weight = 1.35f),
+                TileCell("SESSIONS · 30D", "$s30", "", d1, c1),
+            ),
+            listOf(
+                TileCell("STREAK", "$streak", if (streak == 1) "wk" else "wks", streakNote, dark = true),
+                TileCell("SETS · 30D", "${last30.size}", "", d3, c3),
+                TileCell("ALL TIME", "${data.trainedDays.size}", "days"),
+            ),
+        ),
+    )
 }
 
 @Composable
@@ -188,16 +198,22 @@ private fun WeeklyPanel(data: StatsData, u: Units) {
             else -> s.size.toDouble()
         }
     }
-    PunkCard(title = "WEEKLY", trailing = {
-        Box(Modifier.width(150.dp)) { ChipRow(listOf("VOL", "SESS", "SETS"), metric) { metric = it } }
-    }) {
+    PunkCard(title = "WEEKLY · 12 WEEKS") {
         Spacer(Modifier.height(4.dp))
         BarChart(
             values = values,
             labels = weeks.map { "wk " + shortDay(it).lowercase().replaceFirstChar { c -> c.uppercase() } },
-            valueLabel = { if (metric == 0) "${compact(it)} ${u.wUnit}" else it.clean(0) },
+            valueLabel = {
+                when (metric) {
+                    0 -> "${compact(it)} ${u.wUnit}"
+                    else -> it.clean(0)
+                }
+            },
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
+        // The metric switch sits under the chart it drives; cardio has its own side of the page.
+        Segmented(listOf("VOLUME", "SESSIONS", "SETS"), metric) { metric = it }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -212,22 +228,38 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             .mapValues { it.value.size }
             .entries.sortedByDescending { it.value }
     }
-    PunkCard(title = "SPLIT · 30 DAYS") {
+    PunkCard(title = "SPLIT · 30 DAYS", trailing = { Text("${split.sumOf { it.value }} sets", style = T.tiny.copy(color = Punk.Muted)) }) {
         if (split.isEmpty()) {
             EmptyLine("No sets logged in the last 30 days.")
         } else {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(12.dp).border(1.5.dp, Punk.Ink)) {
-                split.forEach { e -> Box(Modifier.weight(e.value.toFloat()).fillMaxHeight().background(catColor(e.key))) }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(20.dp).border(2.dp, Punk.Ink)) {
+                // Segments sweep in one after another, 80 ms apart.
+                split.forEachIndexed { i, e ->
+                    val sweep = remember(split) { Animatable(0f) }
+                    LaunchedEffect(split) { delay(i * 80L); sweep.animateTo(1f, Motion.glide()) }
+                    Box(
+                        Modifier
+                            .weight(e.value.toFloat())
+                            .fillMaxHeight()
+                            .graphicsLayer { scaleX = sweep.value; transformOrigin = TransformOrigin(0f, 0.5f) }
+                            .background(catColor(e.key)),
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                split.forEach { e ->
-                    val name = categories.firstOrNull { it.id == e.key }?.name ?: "Other"
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Dot(catColor(e.key), 8.dp)
-                        Text(" ${name.lowercase()} ", style = T.tiny)
-                        Text("${e.value}", style = T.tiny.copy(color = Punk.Ink))
+            // Two columns, counts on the right, so the numbers line up.
+            split.chunked(2).forEach { pair ->
+                Row(Modifier.padding(vertical = 3.dp)) {
+                    pair.forEachIndexed { j, e ->
+                        if (j == 1) Spacer(Modifier.width(14.dp))
+                        val name = categories.firstOrNull { it.id == e.key }?.name ?: "Other"
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            CategoryBar(catColor(e.key), 14.dp)
+                            Text(" ${name.lowercase()}", style = T.tiny.copy(color = Punk.Ink), modifier = Modifier.weight(1f), maxLines = 1)
+                            Text("${e.value}", style = T.tiny.copy(color = Punk.Ink, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                        }
                     }
+                    if (pair.size == 1) { Spacer(Modifier.width(14.dp)); Spacer(Modifier.weight(1f)) }
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -240,7 +272,7 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
 @Composable
 private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, setsB: List<WorkoutSet>) {
     val u = LocalUnits.current
-    val common = remember(a.type, b.type) { metricsFor(a.type).filter { it in metricsFor(b.type) } }
+    val common = remember(a.type, b.type, setsA, setsB) { metricsFor(a.type, setsA).filter { it in metricsFor(b.type, setsB) } }
     if (common.isEmpty()) {
         PunkCard(title = "INCOMPATIBLE SIGNALS") {
             Text("${a.name} and ${b.name} track different kinds of data (${a.type.label} vs ${b.type.label}), so they can't share a chart.", style = T.body.copy(color = Punk.Muted))
@@ -300,7 +332,7 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
 @Composable
 private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
     val u = LocalUnits.current
-    val metrics = remember(ex.type) { metricsFor(ex.type) }
+    val metrics = remember(ex.type, sets) { metricsFor(ex.type, sets) }
     var metric by remember(ex.id) { mutableStateOf(metrics.first()) }
     var weeks by rememberSaveable { mutableIntStateOf(4) }
     val options = listOf(4, 8, 12, 26, 52)
@@ -345,7 +377,6 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
                 PeriodRow("REPS", sc.reps.toDouble(), sp.reps.toDouble(), { it.clean(0) })
                 PeriodRow("VOLUME", sc.volume, sp.volume, { compact(u.w(it)) })
                 PeriodRow("MAX WT", sc.maxWeight, sp.maxWeight, { u.w(it).clean(1) })
-                PeriodRow("BEST E1RM", sc.best1rm, sp.best1rm, { u.w(it).clean(1) })
             }
             ExerciseType.REPS -> {
                 PeriodRow("REPS", sc.reps.toDouble(), sp.reps.toDouble(), { it.clean(0) })
@@ -354,6 +385,7 @@ private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
             ExerciseType.DISTANCE_TIME -> {
                 PeriodRow("DISTANCE", sc.distance, sp.distance, { u.d(it).clean(1) })
                 PeriodRow("TIME", sc.duration.toDouble(), sp.duration.toDouble(), { fmtDuration(it.toInt()) })
+                PeriodRow("SPEED", sessionSpeed(cur), sessionSpeed(prev), { u.d(it).clean(1) })
             }
             ExerciseType.TIME -> PeriodRow("TIME", sc.duration.toDouble(), sp.duration.toDouble(), { fmtDuration(it.toInt()) })
         }

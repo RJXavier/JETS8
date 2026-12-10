@@ -2,6 +2,8 @@ package com.rjxavier.jets8.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
@@ -41,48 +43,60 @@ class Palette(
     /** Fill and text of a selected segment or boxed chip. */
     val sel: Color,
     val onSel: Color,
+    /** The hard offset shadow under cards and keys. */
+    val shadow: Color,
+    /** LED panels, steppers and the day streak tile: deep indigo rather than flat black. */
+    val ledBg: Color,
     val dark: Boolean,
 )
 
+/**
+ * Day: washi paper with black ink. Indigo replaces black wherever a surface is filled rather
+ * than drawn (shadows, selection, LED panels), so the punk keys sit on something warmer.
+ */
 private val DayPalette = Palette(
-    paper = Color(0xFFEFE9DC),
-    paperDim = Color(0xFFF7F4EE),
-    screen = Color(0xFFF2EEE6),
+    paper = Color(0xFFF1E8D6),
+    paperDim = Color(0xFFF7F1E6),
+    screen = Color(0xFFF4ECDD),
     hair = Color(0x14111111),
-    quiet = Color(0xFFD3CCBF),
-    card = Color(0xFFFFFFFF),
+    quiet = Color(0xFFD8CDB8),
+    card = Color(0xFFFBF6EC),
     ink = Color(0xFF111111),
-    muted = Color(0xFF5C574E),
-    faint = Color(0xFF6F6A60),
+    muted = Color(0xFF5B5466),
+    faint = Color(0xFF69626F),
     blue = Color(0xFF1F5BFF),
-    sel = Color(0xFF111111),
+    sel = Color(0xFF26305E),
     onSel = Color(0xFFFFD400),
+    shadow = Color(0xFF26305E),
+    ledBg = Color(0xFF1E1B2E),
     dark = false,
 )
 
-/** Night: black paper and cream ink, so the cards read like inverted stickers. */
+/** Night: sumi-indigo paper and washi ink, red and yellow unchanged. */
 private val NightPalette = Palette(
-    paper = Color(0xFF1B1A18),
-    paperDim = Color(0xFF1F1E1B),
-    screen = Color(0xFF141312),
-    hair = Color(0x1FEFE9DC),
-    quiet = Color(0xFF3A3733),
-    card = Color(0xFF22201D),
-    ink = Color(0xFFEFE9DC),
-    muted = Color(0xFFB3AC9F),
-    faint = Color(0xFF948D80),
+    paper = Color(0xFF16131F),
+    paperDim = Color(0xFF1A1724),
+    screen = Color(0xFF110F18),
+    hair = Color(0x1FF1E8D6),
+    quiet = Color(0xFF3A3450),
+    card = Color(0xFF1F1B2C),
+    ink = Color(0xFFF1E8D6),
+    muted = Color(0xFFB4ABBE),
+    faint = Color(0xFF9890A6),
     blue = Color(0xFF6E96FF),
     sel = Color(0xFFFFD400),
-    onSel = Color(0xFF111111),
+    onSel = Color(0xFF16131F),
+    // A cream shadow under a cream border glowed; a deep violet reads as depth instead.
+    shadow = Color(0xFF3A2F55),
+    ledBg = Color(0xFF0B0910),
     dark = true,
 )
 
 private var palette by mutableStateOf(DayPalette)
 
 /**
- * Shibuya punk / sticker-bomb palette: cream paper, black ink, signal red and safety yellow,
- * with blue and pink as secondary sticker colours. LED boards are black with yellow digits in
- * both themes. Reading a colour here inside a composable follows the day/night switch.
+ * Punk × Izakaya: Shibuya punk keys (signal red, safety yellow, black ink) on Izakaya ground
+ * (washi paper by day, sumi-indigo by night, indigo shadows and LED panels). Reading a colour here inside a composable follows the day/night switch.
  */
 object Punk {
     // paper & ink (change at night)
@@ -101,7 +115,15 @@ object Punk {
     val Blue get() = palette.blue
     val Sel get() = palette.sel
     val OnSel get() = palette.onSel
+    val Shadow get() = palette.shadow
+    val LedBg get() = palette.ledBg
     val isNight get() = palette.dark
+    /** Red for text on paper (date labels, day numbers): deeper by day, lighter at night, so it reads. */
+    val RedText get() = if (palette.dark) Color(0xFFFF5A4F) else Color(0xFFB30500)
+    /** Green for text (sets done, gains): the sticker green is too light to read on paper. */
+    val GreenText get() = if (palette.dark) Color(0xFF3DD47F) else Color(0xFF157A43)
+    /** Keyboard and switch-access focus ring. */
+    val Focus get() = if (palette.dark) Color(0xFF6E96FF) else Color(0xFF1F5BFF)
 
     // fixed
     val White = Color(0xFFFFFFFF)
@@ -176,9 +198,6 @@ object T {
     /** Smaller LED field text. */
     val ledField get() = led.copy(fontSize = 20.sp)
     val jp get() = TextStyle(color = Punk.Ink, fontFamily = Dot, fontSize = 13.sp)
-    /** The splash screen's wordmark and tag. */
-    val splashLogo get() = TextStyle(color = Punk.Paper, fontFamily = Dela, fontSize = 54.sp)
-    val splashTag get() = jp.copy(color = Punk.Black, fontSize = 15.sp)
     /** Japanese label in a header band. */
     val jpSmall get() = jp.copy(color = Punk.Faint, fontSize = 12.sp)
 }
@@ -187,7 +206,6 @@ object T {
 object Motion {
     /** Material's "emphasized" curve: quick to start, soft to land. */
     val Ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    const val PRESS = 70
     const val QUICK = 140
     const val SHORT = 200
     const val MEDIUM = 280
@@ -197,6 +215,22 @@ object Motion {
     fun <T> short(): FiniteAnimationSpec<T> = tween(SHORT, easing = Ease)
     fun <T> medium(): FiniteAnimationSpec<T> = tween(MEDIUM, easing = Ease)
     fun <T> long(): FiniteAnimationSpec<T> = tween(LONG, easing = Ease)
+
+    /** Stagger step between list items, and how many items get it before the rest land together. */
+    const val STAGGER = 40
+    const val STAGGER_MAX = 8
+    /** Numbers counting up to their value. */
+    const val COUNT_UP = 700
+
+    /** A firm hit with a small overshoot: buttons, new rows. */
+    fun <T> slap(): SpringSpec<T> = spring(0.55f, 500f)
+    /** A bouncy arrival: stamps, stickers, badges. */
+    fun <T> pop(): SpringSpec<T> = spring(0.5f, 650f)
+    /** A smooth settle with almost no overshoot: bars, sheets, underlines. */
+    fun <T> glide(): SpringSpec<T> = spring(0.85f, 380f)
+
+    /** Delay for the [index]th item of a staggered entrance. */
+    fun stagger(index: Int): Int = index.coerceAtMost(STAGGER_MAX) * STAGGER
 }
 
 /**

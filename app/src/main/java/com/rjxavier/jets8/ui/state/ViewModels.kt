@@ -13,6 +13,8 @@ import com.rjxavier.jets8.data.Category
 import com.rjxavier.jets8.data.Exercise
 import com.rjxavier.jets8.data.ExerciseType
 import com.rjxavier.jets8.data.Repository
+import com.rjxavier.jets8.data.Routine
+import com.rjxavier.jets8.data.RoutineItem
 import com.rjxavier.jets8.data.WorkoutSet
 import com.rjxavier.jets8.domain.bestSetId
 import com.rjxavier.jets8.domain.today
@@ -63,23 +65,40 @@ class ExerciseEditor(private val repo: Repository, private val vm: ViewModel) {
 
 // ───────────────────────── LOG
 
-/** One day's log: its sets grouped by exercise, the all-time-best set ids, and its name. */
+/**
+ * One day's log: its sets grouped by exercise, the all-time-best set ids, its name, and the
+ * routine it follows ([planned] is empty when none was started).
+ */
 class DayLog(
     val sets: List<WorkoutSet>,
     val grouped: List<Pair<Long, List<WorkoutSet>>>,
     val bestIds: Set<Long>,
     val name: String,
-)
+    val planned: List<RoutineItem>,
+) {
+    /** Planned exercises with nothing logged yet. */
+    val todo: List<RoutineItem> = planned.filter { p -> grouped.none { it.first == p.exerciseId } }
+}
 
 class LogViewModel(private val repo: Repository) : ViewModel() {
     val library = Library(repo, this)
 
+    /** Days with sets logged, for swiping between workouts and skipping rest days. */
+    val trainedDays: Flow<List<Long>> = repo.trainedDays
+
     /** Everything a day's page shows. Collected per day, so pages can slide in and out together. */
     fun day(day: Long): Flow<DayLog> =
-        combine(repo.setsOnDay(day), repo.historyOfExercisesOn(day), repo.workoutDay(day), library.exercises) { sets, history, name, ex ->
+        combine(repo.setsOnDay(day), repo.historyOfExercisesOn(day), repo.workoutDay(day), library.exercises, repo.plannedOn(day)) { sets, history, name, ex, planned ->
             val best = history.groupBy { it.exerciseId }.mapNotNull { (id, s) -> ex[id]?.let { bestSetId(s, it.type) } }.toHashSet()
-            DayLog(sets, sets.groupBy { it.exerciseId }.toList(), best, name?.name.orEmpty())
+            DayLog(sets, sets.groupBy { it.exerciseId }.toList(), best, name?.name.orEmpty(), planned)
         }.flowOn(Dispatchers.Default)
+
+    fun stopRoutine(day: Long) = viewModelScope.launch { repo.stopRoutine(day) }
+
+    /** The routine that comes round next on [day], from the last 4 weeks' rotation. */
+    fun nextRoutine(day: Long): Flow<Routine?> = repo.nextRoutine(day)
+
+    fun startRoutine(day: Long, routineId: Long) = viewModelScope.launch { repo.startRoutine(day, routineId) }
 
     fun setsOn(day: Long): Flow<Int> = repo.setsOnDay(day).map { it.size }
 
@@ -100,13 +119,15 @@ class CalendarData(
     /** trained day -> (sets, exercises) */
     val days: Map<Long, Pair<Int, Int>>,
     val names: Map<Long, String>,
+    /** trained day -> its exercises, for days without a name */
+    val exercises: Map<Long, List<String>> = emptyMap(),
 ) {
     val trained: Set<Long> = days.keys
 }
 
 class CalendarViewModel(repo: Repository) : ViewModel() {
-    val data: StateFlow<CalendarData?> = combine(repo.daySummaries, repo.workoutDays) { days, names ->
-        CalendarData(days.associate { it.epochDay to (it.sets to it.exercises) }, names.associate { it.epochDay to it.name })
+    val data: StateFlow<CalendarData?> = combine(repo.daySummaries, repo.workoutDays, repo.dayExerciseNames) { days, names, exNames ->
+        CalendarData(days.associate { it.epochDay to (it.sets to it.exercises) }, names.filter { it.name.isNotBlank() }.associate { it.epochDay to it.name }, exNames)
     }.flowOn(Dispatchers.Default).state(this, null)
 }
 
@@ -114,7 +135,7 @@ class CalendarViewModel(repo: Repository) : ViewModel() {
 class CopyViewModel(private val repo: Repository) : ViewModel() {
     val library = Library(repo, this)
     val days: StateFlow<Map<Long, Int>> = repo.daySummaries.map { l -> l.associate { it.epochDay to it.sets } }.state(this, emptyMap())
-    val names: StateFlow<Map<Long, String>> = repo.workoutDays.map { l -> l.associate { it.epochDay to it.name } }.state(this, emptyMap())
+    val names: StateFlow<Map<Long, String>> = repo.workoutDays.map { l -> l.filter { it.name.isNotBlank() }.associate { it.epochDay to it.name } }.state(this, emptyMap())
     fun setsOn(day: Long): Flow<List<WorkoutSet>> = repo.setsOnDay(day)
 }
 
@@ -171,14 +192,34 @@ class BodyViewModel(private val repo: Repository) : ViewModel() {
 
 // ───────────────────────── TRACK
 
-class TrackViewModel(private val repo: Repository, exerciseId: Long) : ViewModel() {
+class TrackViewModel(private val repo: Repository, exerciseId: Long, day: Long) : ViewModel() {
+    val library = Library(repo, this)
+
+    /** This exercise's target in the routine started on the day, if there is one. */
+    val target: StateFlow<RoutineItem?> = repo.plannedOn(day).map { l -> l.firstOrNull { it.exerciseId == exerciseId } }.state(this, null)
+
+    /**
+     * The routine's next exercise with sets still to do: the first after this one, wrapping
+     * round to earlier ones. Null without a routine or when everything else is done.
+     */
+    val next: StateFlow<RoutineItem?> = combine(repo.plannedOn(day), repo.setsOnDay(day)) { plan, sets ->
+        val done = sets.groupingBy { it.exerciseId }.eachCount()
+        val open = plan.filter { it.exerciseId != exerciseId && (done[it.exerciseId] ?: 0) < it.sets }
+        val pos = plan.firstOrNull { it.exerciseId == exerciseId }?.position ?: -1
+        open.firstOrNull { it.position > pos } ?: open.firstOrNull()
+    }.state(this, null)
+
     /** (loaded, exercise): a deleted exercise loads as null and must not read as "still loading". */
     val exercise: StateFlow<Pair<Boolean, Exercise?>> = repo.exercise(exerciseId).map { true to it }.state(this, false to null)
     val sets: StateFlow<List<WorkoutSet>> = repo.setsForExercise(exerciseId).state(this, emptyList())
     val categories: StateFlow<List<Category>> = repo.categories.state(this, emptyList())
     val editor = ExerciseEditor(repo, this)
 
-    fun add(s: WorkoutSet) = viewModelScope.launch { repo.addSet(s) }
+    /** Saves [s]; [offerUndo] gets a way to take the saved set back out. */
+    fun add(s: WorkoutSet, offerUndo: (undo: () -> Unit) -> Unit = {}) = viewModelScope.launch {
+        val id = repo.addSet(s)
+        offerUndo { viewModelScope.launch { repo.deleteSet(s.copy(id = id)) } }
+    }
     fun update(s: WorkoutSet) = viewModelScope.launch { repo.updateSet(s) }
 
     fun delete(s: WorkoutSet, offerUndo: (undo: () -> Unit) -> Unit) = viewModelScope.launch {
@@ -187,12 +228,44 @@ class TrackViewModel(private val repo: Repository, exerciseId: Long) : ViewModel
     }
 }
 
+// ───────────────────────── ROUTINES
+
+class RoutinesViewModel(private val repo: Repository, day: Long) : ViewModel() {
+    val library = Library(repo, this)
+    val routines: StateFlow<List<Routine>?> = repo.routines.state(this, null)
+    val items: StateFlow<Map<Long, List<RoutineItem>>> = repo.routineItems.map { l -> l.groupBy { it.routineId } }.state(this, emptyMap())
+    val daySets: StateFlow<Int> = repo.setsOnDay(day).map { it.size }.state(this, 0)
+
+    fun create(name: String, done: (Long) -> Unit) = viewModelScope.launch { done(repo.createRoutine(name)) }
+    fun createFromDay(day: Long, name: String, done: (Long) -> Unit) = viewModelScope.launch { done(repo.createRoutineFromDay(day, name)) }
+    fun start(day: Long, id: Long, done: () -> Unit) = viewModelScope.launch { repo.startRoutine(day, id); done() }
+}
+
+class RoutineEditViewModel(private val repo: Repository, val routineId: Long) : ViewModel() {
+    val library = Library(repo, this)
+    val counts: StateFlow<Map<Long, Int>> = repo.exerciseCounts.state(this, emptyMap())
+    /** (loaded, routine): null after loading means it was deleted. */
+    val routine: StateFlow<Pair<Boolean, Routine?>> = repo.routine(routineId).map { true to it }.state(this, false to null)
+    val items: StateFlow<List<RoutineItem>> = repo.routineItems(routineId).state(this, emptyList())
+
+    fun rename(r: Routine, name: String) = viewModelScope.launch { repo.renameRoutine(r, name) }
+    fun add(exerciseId: Long) = viewModelScope.launch { repo.addToRoutine(routineId, exerciseId) }
+    fun update(i: RoutineItem) = viewModelScope.launch { repo.updateRoutineItem(i) }
+    fun move(i: RoutineItem, delta: Int) = viewModelScope.launch { repo.moveRoutineItem(i, delta) }
+    fun remove(i: RoutineItem) = viewModelScope.launch { repo.removeFromRoutine(i) }
+    fun delete(r: Routine) = viewModelScope.launch { repo.deleteRoutine(r) }
+}
+
 // ───────────────────────── PICKER
 
 class PickerViewModel(private val repo: Repository) : ViewModel() {
     val exercises: StateFlow<List<Exercise>> = repo.exercises.state(this, emptyList())
     val categories: StateFlow<List<Category>> = repo.categories.state(this, emptyList())
     val counts: StateFlow<Map<Long, Int>> = repo.exerciseCounts.state(this, emptyMap())
+    /** Each exercise's trained days, newest first. */
+    val days: StateFlow<Map<Long, List<Long>>> = repo.exerciseDays
+        .map { l -> l.groupBy({ it.exerciseId }, { it.epochDay }).mapValues { e -> e.value.sortedDescending() } }
+        .flowOn(Dispatchers.Default).state(this, emptyMap())
     val editor = ExerciseEditor(repo, this)
 }
 

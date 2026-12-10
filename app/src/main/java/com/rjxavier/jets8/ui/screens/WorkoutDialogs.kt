@@ -1,6 +1,12 @@
 package com.rjxavier.jets8.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import com.rjxavier.jets8.ui.theme.Motion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,6 +60,7 @@ fun NameWorkoutDialog(current: String, day: Long, onDismiss: () -> Unit, onSave:
 /**
  * Pick any past workout on a calendar and copy all of its sets (and its name) onto [targetDay].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: Long) -> Unit) {
     val vm = appViewModel { CopyViewModel(it.repo) }
@@ -65,6 +72,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
 
     var selected by remember { mutableStateOf<Long?>(null) }
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.ofEpochDay(targetDay))) }
+    var gridOpen by remember { mutableStateOf(false) }
 
     // Default to the most recent earlier workout once data has loaded.
     LaunchedEffect(recent) {
@@ -77,7 +85,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
     PunkDialog("COPY A WORKOUT", onDismiss) {
         FieldLabel("INTO ${dayLabel(targetDay)}")
         val already = days[targetDay] ?: 0
-        if (already > 0) Text("This day already has $already sets; copied sets are added on top.", style = T.tiny.copy(color = Punk.Red))
+        if (already > 0) Callout("This day already has $already sets; copied sets are added on top.", Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
         if (trained.isEmpty()) {
             EmptyLine("No other workouts logged yet.")
@@ -87,31 +95,39 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
         }
         if (recent.isNotEmpty()) {
             FieldLabel("RECENT")
-            ChipRow(
-                options = recent.map { (nameMap[it] ?: shortDay(it)).uppercase() },
-                selected = recent.indexOf(selected),
-            ) { i ->
-                selected = recent[i]
-                month = YearMonth.from(LocalDate.ofEpochDay(recent[i]))
+            // Recent workouts as boxed chips that wrap, so none hide off the edge.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                recent.forEach { d ->
+                    BoxChip(((nameMap[d]?.let { "$it · " } ?: "") + shortDay(d)).uppercase(), selected == d, {
+                        selected = d
+                        month = YearMonth.from(LocalDate.ofEpochDay(d))
+                    })
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
-        FieldLabel("OR PICK ANY DAY")
-        MonthGrid(
-            month = month,
-            onMonthChange = { month = it },
-            trained = trained,
-            selectedDay = selected,
-            onPick = { selected = it },
-            canPick = { it in trained },
-        )
+        // The full calendar is folded away; most copies come from the recent row.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FieldLabel("OR PICK ANY DAY", Modifier.weight(1f))
+            FoldKey(gridOpen, { gridOpen = !gridOpen }, "calendar")
+        }
+        AnimatedVisibility(gridOpen, enter = expandVertically(Motion.medium()) + fadeIn(Motion.medium()), exit = shrinkVertically(Motion.short()) + fadeOut(Motion.short())) {
+            MonthGrid(
+                month = month,
+                onMonthChange = { month = it },
+                trained = trained,
+                selectedDay = selected,
+                onPick = { selected = it },
+                canPick = { it in trained },
+            )
+        }
         Spacer(Modifier.height(12.dp))
 
         val sel = selected
         val sets by remember(sel) { sel?.let(vm::setsOn) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         PunkCard(title = sel?.let { (nameMap[it] ?: "Unnamed workout") + " · " + shortDay(it) } ?: "Select a workout") {
             if (sets.isEmpty()) {
-                EmptyLine("Tap a red day to preview it.")
+                EmptyLine("Pick a workout above to preview it.")
             } else {
                 val perEx = sets.groupBy { it.exerciseId }.entries.toList()
                 perEx.take(8).forEach { (exId, s) ->
@@ -120,12 +136,12 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
                             exMap[exId]?.name ?: "—", style = T.body,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text("${s.size} sets", style = T.tiny.copy(color = Punk.Faint))
+                        Text("${s.size} sets", style = T.tiny.copy(color = Punk.Muted))
                     }
                 }
                 if (perEx.size > 8) Text("+ ${perEx.size - 8} more", style = T.tiny)
                 Spacer(Modifier.height(4.dp))
-                Text("${perEx.size} exercises · ${sets.size} sets", style = T.tiny.copy(color = Punk.Faint))
+                LedChip("${perEx.size} EX · ${sets.size} SETS")
             }
         }
         Spacer(Modifier.height(16.dp))

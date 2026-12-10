@@ -64,6 +64,9 @@ interface GymDao {
     @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
     suspend fun allSetsOnce(): List<WorkoutSet>
 
+    @Query("SELECT * FROM sets ORDER BY epochDay, createdAt")
+    fun allSets(): Flow<List<WorkoutSet>>
+
     @Query("SELECT DISTINCT epochDay FROM sets")
     fun trainedDays(): Flow<List<Long>>
 
@@ -71,7 +74,15 @@ interface GymDao {
     @Query("SELECT epochDay, COUNT(*) AS sets, COUNT(DISTINCT exerciseId) AS exercises FROM sets GROUP BY epochDay ORDER BY epochDay")
     fun daySummaries(): Flow<List<DaySummary>>
 
+    /** Each trained day's exercises in the order first logged, to label unnamed workouts. */
+    @Query("SELECT s.epochDay AS epochDay, e.name AS name FROM sets s JOIN exercises e ON e.id = s.exerciseId GROUP BY s.epochDay, s.exerciseId ORDER BY s.epochDay, MIN(s.createdAt)")
+    fun dayExerciseNames(): Flow<List<DayExerciseName>>
+
     /** Logged sets per exercise, for sorting and labelling exercise lists. */
+    /** Each exercise's trained days, for "last done" and this week's sessions in the picker. */
+    @Query("SELECT DISTINCT epochDay, exerciseId FROM sets")
+    fun exerciseDays(): Flow<List<ExerciseDay>>
+
     @Query("SELECT exerciseId, COUNT(*) AS sets FROM sets GROUP BY exerciseId")
     fun exerciseCounts(): Flow<List<ExerciseCount>>
 
@@ -144,4 +155,61 @@ interface GymDao {
 
     @Query("DELETE FROM workout_days")
     suspend fun deleteAllWorkoutDays()
+
+    // ---- routines
+    @Query("SELECT * FROM routines ORDER BY name COLLATE NOCASE")
+    fun routines(): Flow<List<Routine>>
+
+    @Query("SELECT * FROM routines WHERE id = :id")
+    fun routine(id: Long): Flow<Routine?>
+
+    @Query("SELECT * FROM routines WHERE id = :id")
+    suspend fun routineOnce(id: Long): Routine?
+
+    @Insert
+    suspend fun insertRoutine(r: Routine): Long
+
+    @Update
+    suspend fun updateRoutine(r: Routine)
+
+    @Delete
+    suspend fun deleteRoutine(r: Routine)
+
+    @Query("SELECT * FROM routine_items ORDER BY routineId, position")
+    fun allRoutineItems(): Flow<List<RoutineItem>>
+
+    @Query("SELECT * FROM routines ORDER BY name COLLATE NOCASE")
+    suspend fun routinesOnce(): List<Routine>
+
+    @Query("SELECT * FROM routine_items ORDER BY routineId, position")
+    suspend fun allRoutineItemsOnce(): List<RoutineItem>
+
+    /** Each routine followed between [since] and the day before [day], with the last day it was. */
+    @Query(
+        "SELECT routineId, MAX(epochDay) AS lastDay FROM workout_days " +
+            "WHERE routineId IS NOT NULL AND epochDay < :day AND epochDay >= :since GROUP BY routineId",
+    )
+    fun routineUse(day: Long, since: Long): Flow<List<RoutineUse>>
+
+    @Query("SELECT * FROM routine_items WHERE routineId = :id ORDER BY position")
+    fun routineItems(id: Long): Flow<List<RoutineItem>>
+
+    @Query("SELECT * FROM routine_items WHERE routineId = :id ORDER BY position")
+    suspend fun routineItemsOnce(id: Long): List<RoutineItem>
+
+    /** The plan for [day]: the items of the routine started on it, if any. */
+    @Query("SELECT ri.* FROM routine_items ri JOIN workout_days wd ON wd.routineId = ri.routineId WHERE wd.epochDay = :day ORDER BY ri.position")
+    fun plannedOn(day: Long): Flow<List<RoutineItem>>
+
+    @Insert
+    suspend fun insertRoutineItem(i: RoutineItem): Long
+
+    @Insert
+    suspend fun insertRoutineItems(list: List<RoutineItem>)
+
+    @Update
+    suspend fun updateRoutineItems(list: List<RoutineItem>)
+
+    @Delete
+    suspend fun deleteRoutineItem(i: RoutineItem)
 }

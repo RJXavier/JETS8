@@ -1,8 +1,11 @@
 package com.rjxavier.jets8.ui.screens
 
+import com.rjxavier.jets8.ui.theme.Motion
+import androidx.compose.animation.core.Animatable
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,8 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +60,7 @@ fun deltaText(cur: Double, prev: Double, lowerIsBetter: Boolean = false): Pair<S
     if (abs(p) < 0.05) return "± 0%" to Punk.Muted
     val good = if (lowerIsBetter) p < 0 else p > 0
     val arrow = if (p > 0) "▲" else "▼"
-    return "$arrow ${abs(p).clean(1)}%" to (if (good) Punk.Green else Punk.Red)
+    return "$arrow ${abs(p).clean(1)}%" to (if (good) Punk.GreenText else Punk.RedText)
 }
 
 /** Whole-percent change for headline cells ("+12%"), green when better, red when worse. */
@@ -65,7 +70,7 @@ fun shortDelta(cur: Double, prev: Double, lowerIsBetter: Boolean = false): Pair<
     val r = kotlin.math.round(p).toInt()
     if (r == 0) return "±0%" to Punk.Ink
     val good = if (lowerIsBetter) p < 0 else p > 0
-    return (if (r > 0) "+$r%" else "−${-r}%") to (if (good) Punk.Green else Punk.Red)
+    return (if (r > 0) "+$r%" else "−${-r}%") to (if (good) Punk.GreenText else Punk.RedText)
 }
 
 enum class Range(val label: String, val long: String, val days: Int?) {
@@ -81,15 +86,15 @@ fun jpWeekday(day: Long): String = JP_DAYS[LocalDate.ofEpochDay(day).dayOfWeek.v
 
 /** Short type tag for lists: "w×r", "reps", "dist", "time". */
 fun typeTag(t: ExerciseType): String = when (t) {
-    ExerciseType.WEIGHT_REPS -> "w×r"
+    ExerciseType.WEIGHT_REPS -> "kg × reps"
     ExerciseType.REPS -> "reps"
-    ExerciseType.DISTANCE_TIME -> "dist"
+    ExerciseType.DISTANCE_TIME -> "km + time"
     ExerciseType.TIME -> "time"
 }
 
 /**
- * One logged set, laid out in columns (weight · reps · 1RM · ★) so a list scans in one glance.
- * [isBest] marks the exercise's all-time best set: it gets the ★ and, for weight × reps, its e1RM.
+ * One logged set, laid out in columns (weight · reps · ★) so a list scans in one glance.
+ * [isBest] marks the exercise's all-time best set: it gets the ★.
  * A hairline separates it from the row above unless it's [first].
  */
 @Composable
@@ -101,35 +106,69 @@ fun SetRow(
     first: Boolean = false,
     selected: Boolean = false,
     dim: Boolean = false,
+    /** Just added while the screen was open: drops in with a yellow flash. */
+    fresh: Boolean = false,
+    /** Show the weight unit beside each weight; off where a header already says it once. */
+    showUnit: Boolean = true,
+    /** The yellow left bar: the all-time best by default; History marks each day's best. */
+    bar: Boolean = isBest,
     onClick: (() -> Unit)? = null,
 ) {
     if (!first) Hairline()
     val c = if (dim) Punk.Muted else Punk.Ink
+    // Picked for editing: the yellow fades in, flashes once brighter, then settles.
+    val rest = if (Punk.isNight) 0.22f else 0.45f
+    val glow = remember { Animatable(if (selected) rest else 0f) }
+    LaunchedEffect(selected) {
+        if (selected) { glow.animateTo(0.9f, Motion.short()); glow.animateTo(rest, Motion.medium()) }
+        else glow.animateTo(0f, Motion.short())
+    }
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(Punk.Yellow.copy(alpha = if (Punk.isNight) 0.22f else 0.45f)) else Modifier)
+            .arrival(fresh)
+            .drawBehind { if (glow.value > 0f) drawRect(Punk.Yellow.copy(alpha = glow.value)) }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            // The best set carries a yellow bar on its left edge, so it's found at a glance.
+            .then(if (bar) Modifier.drawBehind { drawRect(Punk.Yellow, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }.padding(start = 10.dp) else Modifier)
             .padding(vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (type == ExerciseType.WEIGHT_REPS) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                     Text(u.w(s.weightKg).clean(), style = T.bodyBold.copy(color = c))
-                    Text(" ${u.wUnit}", style = T.tiny.copy(color = Punk.Faint))
+                    if (showUnit) Text(" ${u.wUnit}", style = T.tiny.copy(color = Punk.Muted))
                 }
                 Text("× ${s.reps}", style = T.bodyBold.copy(color = c), modifier = Modifier.width(60.dp))
             } else {
                 Text(formatSet(s, type, u), style = T.bodyBold.copy(color = c), modifier = Modifier.weight(1f))
             }
-            Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterEnd) {
-                if (isBest && type == ExerciseType.WEIGHT_REPS && s.reps > 1) {
-                    Text(u.w(e1rm(s.weightKg, s.reps)).clean(1), style = T.tiny.copy(color = Punk.Faint))
-                }
-            }
-            Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterEnd) { if (isBest) Star() }
+            Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) { if (isBest) Star(stamp = fresh) }
         }
+        val extras = cardioExtras(s, u)
+        if (extras.isNotEmpty()) Text(extras, style = T.tiny.copy(color = Punk.Muted))
         if (s.note.isNotBlank()) Text("» " + s.note, style = T.tiny, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A folded set, e.g. "47.5×6", as a small outlined chip; the record set is yellow. */
+@Composable
+fun SetChip(text: String, best: Boolean = false) {
+    Box(
+        Modifier
+            .background(if (best) Punk.Yellow else Punk.Paper)
+            .border(1.5.dp, Punk.Ink)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    ) { Text(text.replace(" × ", "×"), style = T.tiny.copy(color = if (best) Punk.Black else Punk.Ink, fontWeight = FontWeight.Bold), maxLines = 1) }
+}
+
+/** "2480 kg · 32 reps" under a weight × reps card; totals roll as sets are added. */
+@Composable
+fun SetsFooter(sets: List<WorkoutSet>, type: ExerciseType, u: Units) {
+    if (type != ExerciseType.WEIGHT_REPS || sets.isEmpty()) return
+    val sum = summarize(sets)
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+        LedChip("${compact(u.w(sum.volume))} ${u.wUnit} · ${sum.reps} reps", fontSize = 11)
     }
 }
 
@@ -145,8 +184,16 @@ fun SelectorBox(label: String, value: String, color: Color, onClick: () -> Unit)
             Text(label.uppercase(), style = T.caps)
             Text(value, style = T.bodyBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text("▾", style = T.head)
+        Box(Modifier.size(30.dp).background(Punk.Yellow).border(1.5.dp, Punk.Ink), contentAlignment = Alignment.Center) {
+            InkIcon(Glyph.DOWN, Punk.Black, 16.dp)
+        }
     }
+}
+
+/** A header action: a compact red "+ NEW" key instead of a bare symbol. */
+@Composable
+fun NewKey(onClick: () -> Unit, description: String) {
+    PunkButton("+ NEW", onClick, Modifier.padding(end = 6.dp), compact = true, description = description)
 }
 
 @Composable
@@ -159,9 +206,9 @@ fun ExerciseSelectDialog(
     var q by remember { mutableStateOf("") }
     val list = remember(exercises, q) { exercises.filter { it.name.contains(q.trim(), ignoreCase = true) } }
     PunkDialog("SELECT EXERCISE", onDismiss, scrollable = false) {
-        PunkField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = "⌕ search")
+        PunkField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = "search", boxed = true, leading = Glyph.SEARCH)
         Spacer(Modifier.height(10.dp))
-        if (list.isEmpty()) EmptyLine("No matching exercises with logged sets.")
+        if (list.isEmpty()) EmptyLine("No matching exercises.")
         LazyColumn(Modifier.heightIn(max = 380.dp)) {
             items(list, key = { it.id }) { ex ->
                 Column {
@@ -204,7 +251,7 @@ fun CompareRow(label: String, cells: List<Pair<String, Color>>, header: Boolean 
 @Composable
 fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
     val u = LocalUnits.current
-    val metrics = remember(ex.type) { metricsFor(ex.type) }
+    val metrics = remember(ex.type, sets) { metricsFor(ex.type, sets) }
     var metric by remember(ex.id) { mutableStateOf(metrics.first()) }
     var range by rememberSaveable { mutableStateOf(Range.M3) }
     val t = today()
@@ -218,22 +265,29 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
         val best = bestOf(pts, metric)
         HeadlineStrip(
             HeadlineCell("LATEST", last?.let { metric.number(it, u) } ?: "—", metric.unit(u), metric.label.lowercase(), Punk.Muted),
-            HeadlineCell("CHANGE", dt, range.long.lowercase(), first?.let { "from ${metric.number(it, u)}" } ?: "", valueColor = dc),
+            // The change is a number in ink with a sticker saying which way it went.
+            HeadlineCell(
+                "CHANGE", dt, first?.let { "from ${metric.number(it, u)}" } ?: range.long.lowercase(),
+                when (dc) { Punk.GreenText -> "BETTER"; Punk.RedText -> "WORSE"; else -> "" }, dc,
+            ),
             HeadlineCell("BEST", best?.let { metric.number(it, u) } ?: "—", metric.unit(u), "${pts.size} sessions", Punk.Muted),
         )
         Spacer(Modifier.height(Page.Gap))
-        PunkCard(title = "${metric.label} · ${range.long}") {
-            ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
+        // The period lives in the card header; the metric switch sits right above the chart.
+        PunkCard(title = metric.label, trailing = {
+            Box(Modifier.width(176.dp)) { ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] } }
+        }) {
+            if (metrics.size <= 4) Segmented(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
+            else ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
             Spacer(Modifier.height(10.dp))
             LineChart(
                 series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Punk.Led, ex.name)),
                 xLabel = { shortDay(it.toLong()) },
                 yLabel = { metric.axis(it, u) },
                 readout = { _, p -> "${shortDay(p.first.toLong())} · ${metric.display(p.second, u)}" },
+                height = 240.dp,
             )
-            Spacer(Modifier.height(10.dp))
-            ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
         }
     }
 }

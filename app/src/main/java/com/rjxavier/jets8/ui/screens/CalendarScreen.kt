@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,8 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rjxavier.jets8.domain.clean
@@ -35,9 +35,11 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
     val loaded by vm.data.collectAsState()
     val days = loaded?.days.orEmpty()
     val names = loaded?.names.orEmpty()
+    val exNames = loaded?.exercises.orEmpty()
     val trained = loaded?.trained.orEmpty()
 
     var monthStr by rememberSaveable { mutableStateOf(YearMonth.from(LocalDate.ofEpochDay(selectedDay)).toString()) }
+    var listOpen by rememberSaveable { mutableStateOf(false) }
     // Jump to the selected day's month whenever the day changes elsewhere (e.g. paging on Log).
     var monthFor by rememberSaveable { mutableLongStateOf(selectedDay) }
     if (monthFor != selectedDay) {
@@ -72,19 +74,6 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
             )
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(Page.Margin)) {
-            // Same headline card as Stats and Body: this month, its sets, and the year so far.
-            HeadlineStrip(
-                HeadlineCell(
-                    "SESSIONS", "${monthDays.size}", "this month",
-                    if (prevSessions > 0 || monthDays.isNotEmpty()) "$sessDelta vs ${prevMonth.month.name.take(3).lowercase()}" else "", sessColor,
-                ),
-                HeadlineCell(
-                    "SETS", "$monthSets", "this month",
-                    if (monthDays.isNotEmpty()) "${(monthSets.toDouble() / monthDays.size).clean(1)} per session" else "",
-                ),
-                HeadlineCell("YEAR", "$sessionsThisYear", "sessions in ${ym.year}", "${trained.size} all time"),
-            )
-            Spacer(Modifier.height(Page.Gap))
             MonthGrid(
                 month = ym,
                 onMonthChange = { monthStr = it.toString() },
@@ -92,18 +81,48 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                 selectedDay = selectedDay,
                 onPick = onPick,
                 showNav = false,
+                showLegend = false,
             )
             Spacer(Modifier.height(Page.Gap))
-            SectionLabel("SESSIONS · ${monthTitle(ym)}")
+            // This month, its sets and the year so far, as one tile in three sections.
+            val note = prevSessions > 0 || monthDays.isNotEmpty()
+            SectionedTile(
+                listOf(
+                    listOf(
+                        TileCell("SESSIONS", "${monthDays.size}", "", if (note) "$sessDelta vs ${prevMonth.month.name.take(3).lowercase()}" else "this month", if (note) sessColor else Color.Unspecified, weight = 1.3f),
+                        TileCell("SETS", "$monthSets", "", if (monthDays.isNotEmpty()) "${(monthSets.toDouble() / monthDays.size).clean(1)} / session" else "this month"),
+                        TileCell("YEAR", "$sessionsThisYear", "", "in ${ym.year}"),
+                    ),
+                ),
+                Modifier.flipIn(100),
+            )
+            Spacer(Modifier.height(Page.Gap))
+            // The last 7 days of this month (ending today for the current one), folded until asked for.
+            val end = minOf(today(), ym.atEndOfMonth().toEpochDay())
+            val recent = monthDays.filter { it in end - 6..end }
             // The list follows the grid: it fades across when the month changes.
             AnimatedContent(
-                targetState = ym to monthDays,
+                targetState = ym to recent,
                 transitionSpec = { fadeIn(Motion.medium()).togetherWith(fadeOut(Motion.quick())) },
                 contentKey = { it.first },
                 label = "monthList",
             ) { (_, list) ->
-                PunkCard {
-                    if (list.isEmpty()) EmptyLine("No workouts logged this month.")
+                PunkCard(
+                    title = "LAST 7 DAYS",
+                    trailing = {
+                        Text("${list.size} ${if (list.size == 1) "session" else "sessions"}", style = T.tiny.copy(color = Punk.Muted))
+                        FoldKey(listOpen, { listOpen = !listOpen }, "recent sessions")
+                    },
+                ) {
+                    if (!listOpen) {
+                        // Folded: just the days, newest first.
+                        Text(
+                            if (list.isEmpty()) "no workouts" else list.sortedDescending().joinToString(" · ") { d -> LocalDate.ofEpochDay(d).let { "${it.dayOfWeek.name.take(3)} ${it.dayOfMonth}" } },
+                            style = T.tiny.copy(color = Punk.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        return@PunkCard
+                    }
+                    if (list.isEmpty()) EmptyLine("No workouts in these 7 days.")
                     list.forEachIndexed { i, d ->
                         if (i > 0) Hairline()
                         val (setCount, exCount) = days[d] ?: (0 to 0)
@@ -113,24 +132,24 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Date block: day number over its weekday, in a fixed column so the names line up.
-                            Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(date.dayOfMonth.toString(), style = T.dayNum)
-                                Text(date.dayOfWeek.name.take(3), style = T.micro)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Box(Modifier.width(1.dp).height(30.dp).background(Punk.Hair))
+                            Text(
+                                date.dayOfMonth.toString(), style = T.display.copy(color = Punk.RedText),
+                                textAlign = TextAlign.Center, modifier = Modifier.width(40.dp),
+                            )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
+                                // No name: say what was trained instead of "unnamed".
+                                val title = names[d] ?: exNames[d]?.let { l -> l.first() + if (l.size > 1) " +${l.size - 1}" else "" } ?: "workout"
                                 Text(
-                                    names[d] ?: "Unnamed workout",
-                                    style = T.bodyBold.copy(color = if (names[d] != null) Punk.Ink else Punk.Faint),
+                                    date.dayOfWeek.name.take(3) + " · " + title.uppercase(),
+                                    style = T.title.copy(color = Punk.Ink),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(3.dp))
-                                Text("$exCount ${if (exCount == 1) "exercise" else "exercises"} · $setCount sets", style = T.tiny)
+                                Text("$exCount ${if (exCount == 1) "exercise" else "exercises"} · $setCount sets", style = T.tiny.copy(color = Punk.Muted))
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text("›", style = T.head.copy(color = Punk.Faint), modifier = Modifier.clearAndSetSemantics { })
+                            InkIcon(Glyph.NEXT, Punk.Ink, 18.dp)
                         }
                     }
                 }

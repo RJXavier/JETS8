@@ -7,8 +7,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -19,12 +17,10 @@ import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.state.TrackViewModel
 import com.rjxavier.jets8.ui.state.appViewModel
 import com.rjxavier.jets8.ui.theme.Motion
-import com.rjxavier.jets8.ui.theme.T
-
-/** One exercise on one day: TRACK, HISTORY, GRAPH and RECORDS tabs, plus ✎ to edit the exercise. */
+/** One exercise on one day: TRACK and HISTORY tabs, plus ✎ to edit the exercise. */
 @Composable
-fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
-    val vm = appViewModel { TrackViewModel(it.repo, exerciseId) }
+fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit, onNext: (Long) -> Unit) {
+    val vm = appViewModel { TrackViewModel(it.repo, exerciseId, day) }
     val ctx = LocalContext.current
     val exState by vm.exercise.collectAsState()
     val allSets by vm.sets.collectAsState()
@@ -36,17 +32,18 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
     val tabStates = rememberSaveableStateHolder()
     val catName = categories.firstOrNull { it.id == ex?.categoryId }?.name ?: ""
 
-    Column(Modifier.fillMaxSize()) {
+    // Grows out of the exercise's card on the Log, and shrinks back into it on back.
+    Column(Modifier.fillMaxSize().sharedContainer(exerciseCardKey(exerciseId), solid = true)) {
         ScreenHeader(
             title = ex?.name ?: if (loaded) "EXERCISE NOT FOUND" else "LOADING…",
             subtitle = if (ex != null) "$catName · ${dayLabel(day)}" else dayLabel(day), onBack = onBack,
-            actions = { if (ex != null) TextAction("✎", { editing = true }, style = T.head, description = "Edit exercise") },
-            below = { UnderlineTabs(listOf("TRACK", "HISTORY", "GRAPH", "RECORDS"), tab) { tab = it } },
+            actions = { if (ex != null) EditKey({ editing = true }, "Edit exercise") },
+            below = { UnderlineTabs(listOf("TRACK", "HISTORY"), tab.coerceAtMost(1)) { tab = it } },
         )
         if (ex != null) {
             // Tabs slide towards the side of the tab you picked.
             AnimatedContent(
-                targetState = tab,
+                targetState = tab.coerceAtMost(1),
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1
                     (slideInHorizontally(Motion.medium()) { it / 6 * dir } + fadeIn(Motion.medium()))
@@ -56,12 +53,8 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit) {
             ) { t ->
                 tabStates.SaveableStateProvider(t) {
                     when (t) {
-                        0 -> TrackTab(ex, day, allSets, vm)
-                        1 -> HistoryTab(ex, allSets)
-                        2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Page.Margin)) {
-                            ExerciseProgressChart(ex, allSets)
-                        }
-                        else -> RecordsTab(ex, allSets)
+                        0 -> TrackTab(ex, day, allSets, vm, catName, onNext)
+                        else -> HistoryTab(ex, allSets)
                     }
                 }
             }

@@ -13,6 +13,7 @@ import com.rjxavier.jets8.ui.AppRoot
 import com.rjxavier.jets8.ui.theme.Jets8Theme
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.ThemeMode
+import com.rjxavier.jets8.ui.components.Backdrop
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val theme by app.prefs.theme.collectAsState()
+            val backdrop by app.prefs.backdrop.collectAsState()
+            Backdrop.current = Backdrop.of(backdrop)
             Jets8Theme(ThemeMode.entries[theme.coerceIn(0, ThemeMode.entries.lastIndex)]) {
                 // Status and navigation bar icons follow the page: dark icons by day, light at night.
                 val night = Punk.isNight

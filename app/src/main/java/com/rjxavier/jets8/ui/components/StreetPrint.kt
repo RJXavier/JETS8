@@ -6,6 +6,19 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.sqrt
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +49,24 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/**
+ * A one-off ring that runs out through the print from a point on screen (in root coordinates),
+ * e.g. from SAVE SET when a set is saved. With animations off it never shows.
+ */
+object PrintRipple {
+    var origin by mutableStateOf(Offset.Zero)
+        private set
+    var count by mutableIntStateOf(0)
+        private set
+
+    fun fire(at: Offset) { origin = at; count++ }
+}
+
+/** How far the current screen's list has scrolled, in px; the print drifts up at 0.4× of it. */
+object StreetParallax {
+    var scrolled by mutableFloatStateOf(0f)
+}
 
 /**
  * The street artwork printed as a faint two-colour halftone: a red plate for the image's tones
@@ -71,10 +102,15 @@ fun StreetPrint(slice: Float?, modifier: Modifier = Modifier) {
         val drawScale = density / renderScale
         val sceneW = (image.width * drawScale).roundToInt()
         val sceneH = (image.height * drawScale).roundToInt()
+        PrintRippleLayer(renderScale = density)
         ComposeCanvas(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = shown }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    alpha = shown
+                    translationY = -0.4f * StreetParallax.scrolled
+                }
                 .drawWithContent {
                     drawContent()
                     drawRect(
@@ -89,6 +125,57 @@ fun StreetPrint(slice: Float?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Draws the ripple: halftone dots on the print's own grid, swelling and turning orange where the
+ * ring passes, over about a second and a half.
+ */
+@Composable
+private fun PrintRippleLayer(renderScale: Float) {
+    val count = PrintRipple.count
+    var seen by remember { mutableIntStateOf(count) }
+    val t = remember { Animatable(-1f) }
+    LaunchedEffect(count) {
+        if (count == seen) return@LaunchedEffect
+        seen = count
+        t.snapTo(0f)
+        t.animateTo(1.6f, tween(1_500, easing = LinearEasing))
+        t.snapTo(-1f)
+    }
+    var topLeft by remember { mutableStateOf(Offset.Zero) }
+    ComposeCanvas(Modifier.fillMaxSize().onGloballyPositioned { topLeft = it.positionInRoot() }) {
+        val p = t.value
+        if (p < 0f) return@ComposeCanvas
+        val o = PrintRipple.origin - topLeft
+        val cell = 4f * renderScale
+        val radius = p * 300f * renderScale
+        val band = 18f * renderScale
+        val fade = ((1.6f - p) / 1.2f).coerceIn(0f, 1f)
+        if (fade <= 0f) return@ComposeCanvas
+        val rMax = 2.6f * renderScale
+        // Only the cells near the ring are visited.
+        val y0 = max(0f, o.y - radius - 3 * band); val y1 = min(size.height, o.y + radius + 3 * band)
+        var y = floor(y0 / cell) * cell + cell / 2
+        while (y < y1) {
+            val dy = y - o.y
+            var x = cell / 2
+            while (x < size.width) {
+                val dx = x - o.x
+                val d = sqrt(dx * dx + dy * dy)
+                val k = (d - radius) / band
+                if (k > -3f && k < 3f) {
+                    val ring = exp(-k * k)
+                    if (ring > 0.05f) drawCircle(rippleColor(ring), radius = rMax * (0.4f + 0.6f * ring), center = Offset(x, y), alpha = 0.45f * ring * fade)
+                }
+                x += cell
+            }
+            y += cell
+        }
+    }
+}
+
+private val RippleOrange = Color(0xFFFF7A00)
+private fun rippleColor(ring: Float) = lerp(Punk.Red, RippleOrange, ring)
 
 /** Builds the halftone once per width and keeps it, so tabs and recompositions reuse it. */
 private object StreetPrintCache {

@@ -7,6 +7,19 @@ import com.rjxavier.jets8.data.ExerciseType.WEIGHT_REPS
 
 /** Default exercise library inserted on first launch. */
 object Seed {
+    /** Cardio added in v3; the migration adds these for existing installs too. */
+    val newCardio: List<Pair<String, ExerciseType>> = listOf(
+        "Treadmill" to DISTANCE_TIME,
+        "Elliptical" to DISTANCE_TIME,
+        "Swimming" to DISTANCE_TIME,
+        "Hiking" to DISTANCE_TIME,
+        "Ski Erg" to DISTANCE_TIME,
+        "Air Bike" to DISTANCE_TIME,
+        "Spin Class" to TIME,
+        "HIIT" to TIME,
+        "Boxing" to TIME,
+    )
+
     val library: List<Pair<String, List<Pair<String, ExerciseType>>>> = listOf(
         "Chest" to listOf(
             "Flat Barbell Bench Press" to WEIGHT_REPS,
@@ -77,6 +90,6 @@ object Seed {
             "Walking" to DISTANCE_TIME,
             "Stair Climber" to TIME,
             "Jump Rope" to TIME,
-        ),
+        ) + newCardio,
     )
 }

@@ -45,12 +45,13 @@ fun Modifier.halftone(paper: Color = Punk.Paper, dot: Color = Punk.Ink.copy(alph
     }
 
 /** Diagonal yellow/black hazard tape. */
-fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Black, stripe: Dp = 7.dp): Modifier = drawBehind {
+fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Black, stripe: Dp = 7.dp, phase: () -> Float = { 0f }): Modifier = drawBehind {
     drawRect(a)
     val s = stripe.toPx()
     val h = size.height
     clipRect {
-        var x = -h
+        // [phase] (0..1) shifts the stripes by up to one period, so animating it makes them crawl.
+        var x = -h - s * 2 + phase() * s * 2
         while (x < size.width + h) {
             val p = Path().apply {
                 moveTo(x, 0f); lineTo(x + s, 0f); lineTo(x + s + h, h); lineTo(x + h, h); close()
@@ -67,9 +68,9 @@ fun Modifier.hazard(a: Color = Punk.Yellow, b: Color = Punk.Black, stripe: Dp = 
  */
 fun Modifier.inked(
     fill: Color = Punk.Card,
-    shadow: Color = Punk.Ink,
-    offset: Dp = 2.dp,
-    border: Dp = 1.5.dp,
+    shadow: Color = Punk.Shadow,
+    offset: Dp = 4.dp,
+    border: Dp = 2.dp,
     shape: Shape = RectangleShape,
     outline: Color = Punk.Ink,
 ): Modifier = this
@@ -92,7 +93,7 @@ fun Modifier.dashedBorder(width: Dp = 1.5.dp, color: Color = Punk.Ink.copy(alpha
 }
 
 /** Black LED board surface (black in both day and night). */
-fun Modifier.ledBoard(): Modifier = background(Punk.Black).border(1.5.dp, Punk.Ink)
+fun Modifier.ledBoard(): Modifier = background(Punk.LedBg).border(1.5.dp, Punk.Ink)
 
 /**
  * A slanted red underline under the selected tab, chip or nav item. [progress] (0..1) grows it

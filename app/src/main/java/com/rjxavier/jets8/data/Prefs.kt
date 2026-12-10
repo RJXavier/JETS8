@@ -12,8 +12,14 @@ internal const val PREFS_FILE = "jets8_prefs"
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
 
-    private val _imperial = MutableStateFlow(sp.getBoolean(K_IMPERIAL, false))
-    val imperial: StateFlow<Boolean> = _imperial.asStateFlow()
+    // Units are chosen one by one; each starts from the old single "imperial" switch.
+    private val legacyImperial = sp.getBoolean(K_IMPERIAL, false)
+    private val _weightLb = MutableStateFlow(sp.getBoolean(K_WEIGHT_LB, legacyImperial))
+    val weightLb: StateFlow<Boolean> = _weightLb.asStateFlow()
+    private val _distanceMi = MutableStateFlow(sp.getBoolean(K_DISTANCE_MI, legacyImperial))
+    val distanceMi: StateFlow<Boolean> = _distanceMi.asStateFlow()
+    private val _heightIn = MutableStateFlow(sp.getBoolean(K_HEIGHT_IN, legacyImperial))
+    val heightIn: StateFlow<Boolean> = _heightIn.asStateFlow()
 
     private val _weightStep = MutableStateFlow(sp.getFloat(K_STEP, 2.5f).toDouble())
     val weightStep: StateFlow<Double> = _weightStep.asStateFlow()
@@ -32,8 +38,20 @@ class Prefs(context: Context) {
     private val _theme = MutableStateFlow(sp.getInt(K_THEME, 0))
     val theme: StateFlow<Int> = _theme.asStateFlow()
 
+    /** Background texture, stored by name (see Backdrop); empty = the default. */
+    private val _backdrop = MutableStateFlow(sp.getString(K_BACKDROP, "") ?: "")
+    val backdrop: StateFlow<String> = _backdrop.asStateFlow()
+
+    /** Monthly cardio distance goal in km; null = none. */
+    private val _cardioGoalKm = MutableStateFlow(sp.getFloat(K_CARDIO_GOAL, 0f).toDouble().takeIf { it > 0 })
+    val cardioGoalKm: StateFlow<Double?> = _cardioGoalKm.asStateFlow()
+    fun setCardioGoalKm(v: Double?) { sp.edit().putFloat(K_CARDIO_GOAL, (v ?: 0.0).toFloat()).apply(); _cardioGoalKm.value = v }
+
+    fun setBackdrop(v: String) { sp.edit().putString(K_BACKDROP, v).apply(); _backdrop.value = v }
     fun setTheme(v: Int) { sp.edit().putInt(K_THEME, v).apply(); _theme.value = v }
-    fun setImperial(v: Boolean) { sp.edit().putBoolean(K_IMPERIAL, v).apply(); _imperial.value = v }
+    fun setWeightLb(v: Boolean) { sp.edit().putBoolean(K_WEIGHT_LB, v).apply(); _weightLb.value = v }
+    fun setDistanceMi(v: Boolean) { sp.edit().putBoolean(K_DISTANCE_MI, v).apply(); _distanceMi.value = v }
+    fun setHeightIn(v: Boolean) { sp.edit().putBoolean(K_HEIGHT_IN, v).apply(); _heightIn.value = v }
     fun setWeightStep(v: Double) { sp.edit().putFloat(K_STEP, v.toFloat()).apply(); _weightStep.value = v }
     fun setRestSeconds(v: Int) { sp.edit().putInt(K_REST, v).apply(); _restSeconds.value = v }
     fun setAutoRest(v: Boolean) { sp.edit().putBoolean(K_AUTO_REST, v).apply(); _autoRest.value = v }
@@ -41,10 +59,15 @@ class Prefs(context: Context) {
 
     private companion object {
         const val K_IMPERIAL = "imperial"
+        const val K_WEIGHT_LB = "weight_lb"
+        const val K_DISTANCE_MI = "distance_mi"
+        const val K_HEIGHT_IN = "height_in"
         const val K_STEP = "weight_step"
         const val K_REST = "rest_seconds"
         const val K_AUTO_REST = "auto_rest"
         const val K_HEIGHT = "height_cm"
         const val K_THEME = "theme"
+        const val K_BACKDROP = "backdrop"
+        const val K_CARDIO_GOAL = "cardio_goal_km"
     }
 }

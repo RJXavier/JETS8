@@ -1,142 +1,113 @@
 # JETS8
 
-A fully offline Android gym tracker. There's no account, no sign-in, no ads, and **no INTERNET permission**. All data lives in a local Room database on the device.
+The only gym tracker you'll need. Made by Raj Xavier Rozario.
 
-Built with Kotlin, Jetpack Compose, Room and Navigation Compose. Charts are drawn by hand on a Compose `Canvas`, so the app uses no chart library and has a small dependency footprint.
+JETS8 is a fully offline Android gym tracker. There's no account, no sign-in, no ads, and **no INTERNET permission**. Everything lives in a local database on your phone, and you can export and import it as CSV whenever you like.
 
-## Screenshots
+<p align="center">
+  <img src="docs/jets8-tour.gif" width="320" alt="JETS8 tour: the splash, then the Log, Calendar, Stats (lifts and cardio), Body and Settings screens, ending on the splash again">
+</p>
 
-<table>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/splash.png" width="240" alt="Sticker-slam launch splash"><br>
-      <sub><b>Splash</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/log.png" width="240" alt="Training log with collapsible exercise cards"><br>
-      <sub><b>Training log</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/graph.png" width="240" alt="Exercise analysis with estimated 1RM graph"><br>
-      <sub><b>Exercise analysis</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/calendar.png" width="240" alt="Month calendar with trained days"><br>
-      <sub><b>Calendar</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/analytics.png" width="240" alt="Stats overview, weekly volume and training split"><br>
-      <sub><b>Stats</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/body.png" width="240" alt="Body weight trend and BMI"><br>
-      <sub><b>Body</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/records.png" width="240" alt="Personal records as headline cards"><br>
-      <sub><b>Records</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/edit.png" width="240" alt="Editing an exercise"><br>
-      <sub><b>Edit exercise</b></sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/night.png" width="240" alt="Training log in night mode"><br>
-      <sub><b>Night mode</b></sub>
-    </td>
-  </tr>
-</table>
+## The story
+
+JETS8 started on 28 November 2026 as **Y2Fit**, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export.
+
+The next day it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. It was renamed **JETS8** with a new icon.
+
+From then on, design and features grew in rounds, and every round followed the same loop:
+
+1. **Mock it up first.** Each idea started as a set of HTML mockups, with two or three options side by side drawn to the app's real proportions. They're kept in [`docs/mockups`](docs/mockups): colour palettes, background textures, print animations, gradient backgrounds and six numbered rounds of screens. Picking from options you can see beats arguing about descriptions.
+2. **Pick and refine.** The chosen option was often a mix ("B for the calendar, A for the stats"), and a better thought-out version was drawn before any code was written.
+3. **Build it in Compose.** No UI kit and no chart library. Cards, charts, the muscle map, the textures and the animations are all drawn in the app, which keeps it small.
+4. **Test it on a device.** Every screen and transition was walked through on an emulator, including at 130% system font size to catch text running off the screen. The bugs found there were fixed before the round closed.
+
+A few principles decided most of the arguments:
+
+- **A set is logged in seconds.** Big steppers, inputs filled in from your last set, and undo instead of "are you sure?".
+- **Private by construction.** Offline, no account, and data you can take with you.
+- **Feedback over decoration.** Every number or graphic has to answer a training question, like "what do I lift next?", "which muscles did this week hit?" or "is this lift going up?".
+- **Light.** No dependency or permission gets added without a clear payoff. The only permission is vibrate, for the rest timer.
+
+Some ideas didn't survive the mockups. Animated gradient backgrounds were mocked up and lost to printed paper textures, which suited the look better. Others came from living with the app: the slim LED strip on the Log and the sectioned stat tiles both came from asking how to show the same numbers in less space.
+
+## The design
+
+Shibuya punk, printed. The app should feel like a gig flyer pinned in a gym:
+
+- **Paper and ink.** Cream paper screens with an ink-black outline on every card and control, and small hard offset shadows with no blur. Buttons press down into their shadow.
+- **Backgrounds you choose.** There are 11 printed textures in three groups. **Paper** has Washi, Toner and Sumi. **Pattern** has Seigaiha, Asanoha, Kikkō, Shippō and Yagasuri. **Print** has Riso, Halftone and Street. The top and bottom bars and the launch splash follow the one you pick.
+- **LED boards.** Black panels with yellow dot-matrix digits for number inputs, the day's totals, charts and the rest timer.
+- **Sectioned tiles.** Stats sit in one tile split into sections by ink rules. Changes show as small flat chips with a green or red arrow.
+- **Yellow means edit.** Anything you can edit carries a yellow pencil key.
+- **Bilingual headers.** Every tab has the same header band: the JETS8 logo, the section name and its Japanese label.
+- **Quiet motion.** Cards flip in, numbers count up and roll like counters, charts draw themselves in, and selection underlines slide across. Text too long for its space scrolls sideways like a station board. Phones with reduced motion get still versions.
+- **Day and night.** Day, night, or follow the phone.
+- **Fonts.** **Dela Gothic One** for headings, **Space Mono** for text and numbers, and **DotGothic16** for LED digits and Japanese labels. All are bundled, so they work offline.
 
 ## Features
 
-**Tracking**
-- Daily training log with date navigation and a calendar jump, and **collapsible exercise cards** that fold down to a one-line summary. Logging stops at today, so workouts can't be entered for future dates.
-- **Named workouts**: give each day's session a name such as "Chest & Tri Day" or "Push", typed in or picked from quick picks
-- **Copy any past workout**: pick a day from your recent workouts or a calendar, preview it, and copy all its sets (and its name) into the day you're on
-- Exercise library of about 55 seeded exercises in 8 categories, plus custom exercises and categories. Hold an exercise in the picker (or tap ✎ on its screen) to rename it, move it to another category, change its tracking type or delete it.
-- Four tracking types: weight × reps, reps only, distance + time, and time only
-- Big −/+ steppers with a configurable weight increment. Inputs prefill from your last set.
-- Tap any set to edit or delete it, and add an optional note to each set. Deletes are instant with an UNDO bar instead of "are you sure?" dialogs.
-- Previous-session reference panel: tap a set there to load its values
-- Rest timer that can auto-start after each set. Pick 1:00, 1:30 or 2:00, or set a **custom length** from 0:05 to 10:00. It survives screen changes, offers ±15s and skip, and vibrates and beeps at zero.
-- A note field that stays out of the way behind a "+ note" link
+**Logging**
+- A daily log you can swipe between days, with arrows and a jump back to today. Each exercise is a card you can fold down to one line.
+- **Named workouts** like "Chest & Tri Day" or "Push", typed in or picked from quick picks.
+- **Copy any past workout** into the day you're on, name included.
+- **Routines**: a saved list of exercises with target sets × reps or a rep range such as 8–12. Start one and the log shows what's left. NEXT UP suggests the routine you did longest ago.
+- **Progression hint**: one NEXT line with the weight and reps to try, and LOAD to fill it in.
+- About 65 seeded exercises in 8 categories, plus your own exercises and categories.
+- Four tracking types: weight × reps, reps only, distance + time, and time only. Cardio can also take calories and average heart rate.
+- Big −/+ steppers with a configurable weight step. Tap any set to edit it, swipe to delete it, and undo either.
+- A rest timer that can start itself after each set. Choose 1:00, 1:30, 2:00 or a custom length. It vibrates and beeps at zero.
 
-**Progress**
-- A ★ marks each exercise's single all-time best set (with its estimated 1RM), and a toast pops when you beat it
-- Per-exercise **History**, **Graph** and **Records** tabs
-- Records: estimated 1RM (Epley), max weight, max reps, best session volume, a 1–12RM rep-max table, best pace and lifetime totals
-- Graphs for estimated 1RM, max weight, volume, reps, distance, time and pace over 1M, 3M, 6M, 1Y or ALL. Tap the chart to inspect points with a crosshair.
+**Each exercise**
+- **TRACK**: log sets, see last session's sets (tap one to copy it), add a note, and see a muscle map of what the exercise works.
+- **HISTORY**: records (estimated 1RM, best weight, reps and volume), a rep-max table, a progress graph and every past session.
 
-**Comparisons (STATS tab)**
-- Overview: sessions, last 30 days vs the prior 30 days, weekly streak, and 30-day volume and sets with ▲▼ deltas
-- Weekly output bar chart covering 12 weeks of volume, sessions or sets
-- Training split showing sets per category over the last 30 days
-- **VS EXERCISE**: two exercises overlaid on one chart, with a best/latest/change table
-- **VS PERIOD**: this 4, 8, 12, 26 or 52 weeks vs the previous equal period, overlaid on one chart, with a delta table
+**Calendar**
+- A month grid of trained days, one tile with sessions, sets and the year's total, and a foldable list of the last 7 days.
+
+**Stats**
+- **Lifts**: volume, sessions, streak, sets and all-time days in one sectioned tile, with changes against the previous 30 days. Also a 12-week chart, your training split, and a **muscle heatmap** of the week or any single day. Tap a muscle to see which exercises worked it.
+- **Exercise analysis**: one exercise, two exercises compared (VS EXERCISE), or this period against the last (VS PERIOD).
+- **Cardio**: minutes, sessions, distance, pace and calories, a monthly distance goal, a 12-week chart and a month calendar.
 
 **Body**
-- Body-weight log (one entry per day), a trend chart, 30-day change, low/high, and history with day-to-day deltas
-- **BMI calculator** from your latest weight and a saved height (cm or inches), with the WHO bands on a scale
+- A body-weight log with a trend chart over 1M, 3M, 6M, 1Y or ALL, and a **BMI** calculator using your saved height.
 
 **System**
-- Day, night, or follow-the-phone theme
-- Launcher shortcut: long-press the icon for "Add exercise" to today
-- Haptic taps on steppers, saves and new personal bests (no extra permission)
-- Screen-reader labels on every icon button; text scales with the system font size up to 1.3x
-- Android backup includes the workout database and settings
-- Metric/imperial toggle. Data is stored in metric and converted for display.
-- CSV export of workouts and body weight via the Android file picker
-- CSV import that accepts JETS8 exports, plus CSVs from other gym logs that use the same columns. Workout names are included in JETS8 exports.
-- Wipe-all-logs option, behind a confirmation
-
-## Design
-
-A sleek Shibuya-punk look:
-- Plain cream screens, with halftone dot paper kept for the header bands under a red rule
-- Cel-shaded controls: flat fills, thin black outlines and small hard offset shadows (no blur). Buttons press down into their shadow.
-- White cards with a colour swatch for the category; sets line up in columns (weight · reps · e1RM · ★) so lists scan at a glance. Collapsed cards turn into a quiet dashed outline.
-- Text tabs, chips and the bottom bar mark the selected item with a slanted red underline
-- Every tab has the same header band: the JETS8 logo, the section name and its Japanese label, with day or month navigation on Log and Calendar
-- Black LED boards with yellow dot-matrix digits for number inputs, summary strips, charts and the rest timer
-- Settings laid out as rows with segmented toggles, and hazard tape on Wipe All Logs
-- Short, quiet animations: screens fade, selection underlines grow, buttons sink when pressed, cards fold smoothly and charts draw themselves in
-- A sticker-slam launch splash. The Android 12+ system splash is blanked so the app opens straight into it.
-- Fonts: **Dela Gothic One** for headings, **Space Mono** for text and numbers, and **DotGothic16** for LED digits and Japanese labels. All are bundled in `res/font`, so they work offline.
-
-Fonts: Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Open Font License 1.1.
-
-## Tests
-
-- `./gradlew test` runs the JVM unit tests (CSV, formatting, stats).
-- `./gradlew connectedDebugAndroidTest` runs the Room migration test on a device or emulator.
+- Theme, background texture, kg or lb, km or miles, cm or inches.
+- CSV export of workouts, body weight and routines, CSV import, and Android backup.
+- A launcher shortcut to add an exercise to today, plus haptic feedback.
+- Screen-reader labels on icon buttons, and text that scales with the system font size.
 
 ## Run it
 
-1. Open the project folder in **Android Studio** (Ladybug or newer) with File → Open.
-2. Let Gradle sync. Android Studio downloads AGP 8.13, Kotlin 2.0.21 and the Compose BOM.
-3. Plug in a phone with USB debugging enabled, or start an emulator, then press **Run ▶**.
-
-To get an installable APK, use Build → Build App Bundle(s) / APK(s) → Build APK(s).
+1. Open the project folder in **Android Studio** (Ladybug or newer).
+2. Let Gradle sync.
+3. Plug in a phone with USB debugging enabled, or start an emulator, and press **Run ▶**.
 
 Requires Android 8.0 (API 26) or newer.
+
+## Tests
+
+- `./gradlew test` runs the JVM unit tests for CSV, formatting and stats.
+- `./gradlew connectedDebugAndroidTest` runs the database migration test on a device or emulator.
 
 ## Project layout
 
 ```
 app/src/main/java/com/rjxavier/jets8/
-├── Jets8App.kt, MainActivity.kt
-├── data/      Room entities (incl. named workout days), DAO, database + migrations, repository, seed library, CSV, prefs
-├── domain/    Units & formatting, stats (e1RM, PRs, series, summaries, rep maxes)
-├── timer/     RestTimer (app-wide coroutine timer)
+├── data/      Room entities, DAO, database + migrations, repository, seed library, CSV, prefs
+├── domain/    units, formatting and stats (e1RM, records, series, summaries)
+├── timer/     the app-wide rest timer
 └── ui/
-    ├── AppRoot.kt       navigation, bottom bar, rest-timer bar, undo bar
-    ├── state/           one ViewModel per screen; heavy stats run off the main thread
-    ├── theme/           day and night palettes, text styles, motion timings, fonts
-    ├── components/      Basics, Cards (incl. headline cards), Controls, Headers, Dialogs, Feedback (undo + haptics), Modifiers, StreetPrint, Splash
-    ├── charts/          LineChart (multi-series, tap-to-inspect), BarChart
-    └── screens/         Log, Picker, Track, Calendar, Progress, Body, Settings, MonthGrid, workout dialogs
+    ├── AppRoot.kt   navigation, bottom bar, rest-timer bar, undo bar
+    ├── state/       one ViewModel per screen
+    ├── theme/       palettes, text styles, motion timings, fonts
+    ├── components/  cards, tiles, controls, headers, dialogs, icons, textures, splash
+    ├── charts/      line and bar charts drawn on Canvas
+    └── screens/     Log, Picker, Track, Calendar, Stats, Body, Settings and dialogs
+docs/mockups/    the HTML design rounds
 ```
+
+## Credits
+
+The muscle map outlines are adapted from [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT, © 2020 GV79). Dela Gothic One, DotGothic16 and Space Mono are licensed under the SIL Open Font License 1.1.

@@ -28,7 +28,7 @@ fun PunkDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().inked(fill = Punk.Screen, offset = 4.dp)) {
-            Column(Modifier.fillMaxWidth().halftone().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().headerTexture().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(title.uppercase(), style = T.head)
             }
             InkLine(3.dp, Punk.Red)
