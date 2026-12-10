@@ -137,7 +137,7 @@ fun SettingsScreen(onBackground: () -> Unit) {
                 Logo(fontSize = 12)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "The only gym tracker you'll need. Made by Raj Xavier Rozario.",
+                    "The only gym tracker you'll need. Designed & created by Raj Xavier Rozario.",
                     style = T.tiny.copy(color = Punk.Muted).onPage(),
                 )
             }
