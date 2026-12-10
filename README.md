@@ -1,6 +1,6 @@
 # JETS8
 
-The only gym tracker you'll need. Made by Raj Xavier Rozario.
+The only gym tracker you'll need. Created and designed by Raj Xavier Rozario.
 
 JETS8 is a fully offline Android gym tracker. There's no account, no sign-in, no ads, and **no INTERNET permission**. Everything lives in a local database on your phone, and you can export and import it as CSV whenever you like.
 
@@ -10,16 +10,9 @@ JETS8 is a fully offline Android gym tracker. There's no account, no sign-in, no
 
 ## The story
 
-JETS8 started on 28 November 2026 as **Y2Fit**, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export.
+JETS8 started as a personal need, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export.
 
-The next day it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. It was renamed **JETS8** with a new icon.
-
-From then on, design and features grew in rounds, and every round followed the same loop:
-
-1. **Mock it up first.** Each idea started as a set of HTML mockups, with two or three options side by side drawn to the app's real proportions. They're kept in [`docs/mockups`](docs/mockups): colour palettes, background textures, print animations, gradient backgrounds and six numbered rounds of screens. Picking from options you can see beats arguing about descriptions.
-2. **Pick and refine.** The chosen option was often a mix ("B for the calendar, A for the stats"), and a better thought-out version was drawn before any code was written.
-3. **Build it in Compose.** No UI kit and no chart library. Cards, charts, the muscle map, the textures and the animations are all drawn in the app, which keeps it small.
-4. **Test it on a device.** Every screen and transition was walked through on an emulator, including at 130% system font size to catch text running off the screen. The bugs found there were fixed before the round closed.
+The next day it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. 
 
 A few principles decided most of the arguments:
 
@@ -32,7 +25,7 @@ Some ideas didn't survive the mockups. Animated gradient backgrounds were mocked
 
 ## The design
 
-Shibuya punk, printed. The app should feel like a gig flyer pinned in a gym:
+Shibuya punk style inspired from games like CyberFunk Bomb Rush.
 
 - **Paper and ink.** Cream paper screens with an ink-black outline on every card and control, and small hard offset shadows with no blur. Buttons press down into their shadow.
 - **Backgrounds you choose.** There are 11 printed textures in three groups. **Paper** has Washi, Toner and Sumi. **Pattern** has Seigaiha, Asanoha, Kikkō, Shippō and Yagasuri. **Print** has Riso, Halftone and Street. The top and bottom bars and the launch splash follow the one you pick.
