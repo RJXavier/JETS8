@@ -4,7 +4,6 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-16131F?labelColor=FFD400)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-16131F?labelColor=FFD400)
-![Offline](https://img.shields.io/badge/network-none-16131F?labelColor=FFD400)
 
 JETS8 is a fully offline Android gym tracker. There's no account, no sign-in, no ads, and **no INTERNET permission**. Everything lives in a local database on your phone, and you can export and import it as CSV whenever you like.
 
@@ -12,9 +11,7 @@ https://github.com/user-attachments/assets/43e43ff3-b8d0-4a33-a7cd-644d171a5deb
 
 ## The story
 
-JETS8 started as a personal need, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export.
-
-The next day it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. 
+JETS8 started as a personal need, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export. Over the next few days, it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. 
 
 A few principles decided most of the arguments:
 
@@ -27,25 +24,7 @@ Some ideas didn't survive the mockups. Animated gradient backgrounds were mocked
 
 ## How the look evolved
 
-The whole look was built in about two weeks, from 28 November to 12 December 2026. Each stage below shows the launch splash on top and the Log screen underneath.
-
-<p align="center">
-  <img src="docs/jets8-history.png" width="100%" alt="All seven stages of the JETS8 splash and Log screen side by side, oldest on the left">
-</p>
-
-**1. Y2Fit, the function-first start (28 Nov).** The first build was called Y2Fit and looked like a Y2K wellness app: soft glass bubbles, pastel blue gradients and rounded cards. It worked, but it felt like every other fitness app. A tracker you open between heavy sets wanted something louder, with more grit.
-
-**2. The JETS8 sticker (29 Nov).** The next day the app was renamed JETS8 and repainted in a Shibuya punk sticker-bomb style, taking its cue from the street-art look of games like Bomb Rush Cyberfunk. The splash became a black JETS8 sticker slapped on at an angle with a small 筋トレ · GYM LOG tag, framed by yellow and black hazard tape. The Log went to cream paper, ink outlines, hard offset shadows, red buttons and yellow accents. That palette of paper, ink, red and yellow is still the base of the app.
-
-**3. Night theme (1 Dec).** The splash stayed the same. The Log got a night palette: the same ink outlines and red and yellow, on near-black.
-
-**4. The kanji seal (10 Dec).** The splash took its idea from a Japanese hanko stamp. A red seal with 筋 ("muscle") sits above a heavy red-shadowed JETS8, on washi paper, with the date and training-day count underneath. The Log got a bigger date header, a Japanese weekday under it, and an LED strip with the day's totals.
-
-**5. English only (12 Dec).** The Japanese text came out so the app reads at a glance. The seal turned into a red 8. No screenshot was taken of this splash before it moved on again.
-
-**6. The graffiti wall (12 Dec).** The "Tagged" concept from the [splash mockups](docs/mockups/splash.html) won. Eight graffiti photos were merged into one wall and repainted in a single toxic green and yellow colourway ([the wall mockup](docs/mockups/wall.html)). Pieces get taped up one after another, then a dripping JETS8 slams down on top. The same wall is tinted faintly into every background texture, so the header band carries it too.
-
-**7. Now.** The tape came off the splash, and the wordmark became a Rubik Wet Paint tag that fills the width of the screen, with GYM LOG and the training-day count stamped underneath. The same dripping tag now sits in the corner of every screen's header. The Log keeps the ink outlines, hard shadows, red and yellow from the sticker stage, with the wall showing through behind the header and the day's totals on an LED strip.
+The whole look was built and finalized in about three weeks and each stage below shows the launch splash on top and the Log screen underneath.
 
 <table>
   <tr>
@@ -60,20 +39,18 @@ The whole look was built in about two weeks, from 28 November to 12 December 202
   </tr>
 </table>
 
-<details>
-<summary>Every stage on its own</summary>
 
-| Y2Fit · 28 Nov | Night theme · 1 Dec | English only · 12 Dec | Graffiti wall · 12 Dec |
-|---|---|---|---|
-| <img src="docs/design/1-y2fit.png" width="180" alt="Y2Fit glass bubble splash and pastel Log"> | <img src="docs/design/3-night-theme.png" width="180" alt="Night theme Log screens"> | <img src="docs/design/5-english-only.png" width="180" alt="English-only Log; no splash screenshot was taken"> | <img src="docs/design/6-graffiti-wall.png" width="180" alt="Graffiti wall splash with tape and the Log with the wall behind the header"> |
+**1. The JETS8 sticker.** The app was first fully designed in a Shibuya punk style, taking its cue from the street-art look of games like Bomb Rush Cyberfunk. The splash became a black JETS8 sticker slapped on at an angle with a small 筋トレ · GYM LOG tag, framed by yellow and black hazard tape. The Log went to cream paper, ink outlines, hard offset shadows, red buttons and yellow accents. That palette of paper, ink, red and yellow is still the base of the app.
 
-</details>
+**2. The kanji seal.** The splash took its idea from a Japanese hanko stamp. A red seal with 筋 ("muscle") sits above a heavy red-shadowed JETS8, on washi paper, with the date and training-day count underneath. The Log got a bigger date header, a Japanese weekday under it, and an LED strip with the day's totals.
+
+**3. Now.** The tape came off the splash, and the graffiti took its place and filled the width of the screen, with GYM LOG and the training-day count stamped underneath. The dripping font now sits in the corner of every screen's header. The Log keeps the ink outlines, hard shadows, red and yellow from the sticker stage, with the wall showing through behind the header and the day's totals on an LED strip.
 
 ## The design
 
 A Shibuya punk style inspired by games like Bomb Rush Cyberfunk.
 
-- **Paper and ink.** Cream paper screens with an ink-black outline on every card and control, and small hard offset shadows with no blur. Buttons press down into their shadow.
+- **Paper and ink.** Cream paper screens with an ink-black outline, and small hard offset shadows with no blur. Buttons press down into their shadow.
 - **Backgrounds you choose.** There are 11 printed textures in three groups. **Paper** has Washi, Toner and Sumi. **Pattern** has Seigaiha, Asanoha, Kikkō, Shippō and Yagasuri. **Print** has Riso, Halftone and Street. The top and bottom bars and the launch splash follow the one you pick.
 - **LED boards.** Black panels with yellow dot-matrix digits for number inputs, the day's totals, charts and the rest timer.
 - **Sectioned tiles.** Stats sit in one tile split into sections by ink rules. Changes show as small flat chips with a green or red arrow.
