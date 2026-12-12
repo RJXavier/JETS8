@@ -11,7 +11,7 @@ https://github.com/user-attachments/assets/43e43ff3-b8d0-4a33-a7cd-644d171a5deb
 
 ## The story
 
-JETS8 started as a personal need, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export. Over the next few days, it got a look of its own. The app was redesigned in a Shibuya-punk sticker-bomb style, then refined into something sleeker that still read as punk. 
+JETS8 started as a personal need, a plain set logger with one rule: logging a set mid-workout should take a couple of taps, with one hand, between efforts. The first version was all function. It had a daily log, an exercise library, a rest timer, records and CSV export. Over the next few days, it got a look of its own. The app was redesigned in Grind Fiction style, then refined into something sleeker that still read as punk. 
 
 A few principles decided most of the arguments:
 
@@ -40,15 +40,13 @@ The whole look was built and finalized in about three weeks and each stage below
 </table>
 
 
-**1. The JETS8 sticker.** The app was first fully designed in a Shibuya punk style, taking its cue from the street-art look of games like Bomb Rush Cyberfunk. The splash became a black JETS8 sticker slapped on at an angle with a small 筋トレ · GYM LOG tag, framed by yellow and black hazard tape. The Log went to cream paper, ink outlines, hard offset shadows, red buttons and yellow accents. That palette of paper, ink, red and yellow is still the base of the app.
+**1. The JETS8 sticker.** The app was first fully designed in Grind Fiction, taking its cue from the street-art look of games like Bomb Rush Cyberfunk. The splash became a black JETS8 sticker slapped on at an angle with a small 筋トレ · GYM LOG tag, framed by yellow and black hazard tape. The Log went to cream paper, ink outlines, hard offset shadows, red buttons and yellow accents. That palette of paper, ink, red and yellow is still the base of the app.
 
 **2. The kanji seal.** The splash took its idea from a Japanese hanko stamp. A red seal with 筋 ("muscle") sits above a heavy red-shadowed JETS8, on washi paper, with the date and training-day count underneath. The Log got a bigger date header, a Japanese weekday under it, and an LED strip with the day's totals.
 
 **3. Now.** The tape came off the splash, and the graffiti took its place and filled the width of the screen, with GYM LOG and the training-day count stamped underneath. The dripping font now sits in the corner of every screen's header. The Log keeps the ink outlines, hard shadows, red and yellow from the sticker stage, with the wall showing through behind the header and the day's totals on an LED strip.
 
 ## The design
-
-A Shibuya punk style inspired by games like Bomb Rush Cyberfunk.
 
 - **Paper and ink.** Cream paper screens with an ink-black outline, and small hard offset shadows with no blur. Buttons press down into their shadow.
 - **Backgrounds you choose.** There are 11 printed textures in three groups. **Paper** has Washi, Toner and Sumi. **Pattern** has Seigaiha, Asanoha, Kikkō, Shippō and Yagasuri. **Print** has Riso, Halftone and Street. The top and bottom bars and the launch splash follow the one you pick.
