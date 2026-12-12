@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rjxavier.jets8.ui.theme.Motion
@@ -130,7 +131,7 @@ fun PrBanner(modifier: Modifier = Modifier) {
                 )
             }
             Row(
-                Modifier.graphicsLayer { rotationZ = -3f }.inked(fill = Punk.Yellow).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.inked(fill = Punk.Yellow).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.graphicsLayer { scaleX = stamp.value; scaleY = stamp.value; rotationZ = (stamp.value - 1f) * -20f }) { Star(18) }
@@ -193,4 +194,10 @@ fun UndoBar(state: UndoState) {
             }
         }
     }
+}
+
+/** Says [text] through TalkBack each time it changes, without drawing anything. */
+@Composable
+fun LiveAnnouncement(text: String) {
+    Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = text })
 }

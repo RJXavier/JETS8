@@ -131,3 +131,9 @@ fun takesIncline(name: String): Boolean = name.lowercase().let { n -> listOf("tr
 
 /** Cardio with a fan damper: rowers, ski ergs and air bikes. */
 fun takesDamper(name: String): Boolean = name.lowercase().let { n -> listOf("row", "erg", "air bike", "assault", "echo", "fan bike").any { it in n } }
+
+const val STEP_MIN = 0.05
+const val STEP_MAX = 50.0
+
+/** A typed or stepped custom weight step, kept in range and to two decimals. */
+fun customStep(v: Double): Double = BigDecimal(v.coerceIn(STEP_MIN, STEP_MAX)).setScale(2, RoundingMode.HALF_UP).toDouble()

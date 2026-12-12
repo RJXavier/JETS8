@@ -47,7 +47,8 @@ fun RoutinesScreen(day: Long, onBack: () -> Unit, onStarted: () -> Unit, onEdit:
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             "ROUTINES", "START ON ${dayLabel(day)}", onBack,
-            actions = { NewKey({ naming = false }, "New routine") },
+            // With no routines yet, the empty card's button is the one way in.
+            actions = { if (!loaded.isNullOrEmpty()) NewKey({ naming = false }, "New routine") },
         )
         LazyColumn(
             Modifier.weight(1f),
@@ -59,9 +60,9 @@ fun RoutinesScreen(day: Long, onBack: () -> Unit, onStarted: () -> Unit, onEdit:
                 item(key = "empty") {
                     // Empty state: a dashed "idea" card with a sticker, then the one action.
                     PunkCard(dim = true) {
-                        Sticker("NO ROUTINES YET", Punk.Yellow, tilt = -3f)
+                        Sticker("NO ROUTINES YET", Punk.Yellow)
                         Spacer(Modifier.height(10.dp))
-                        Text("A routine is a saved list of exercises with target sets and reps. Start one and the day's log shows what's left to do.", style = T.label)
+                        Text("Save your usual workouts with target sets and reps. Start one and the log shows what's left, NEXT suggests your weights from last time, and the next exercise is one tap away.", style = T.label)
                         Spacer(Modifier.height(12.dp))
                         PunkButton("+ NEW ROUTINE", { naming = false }, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(6.dp))
@@ -102,7 +103,7 @@ fun RoutinesScreen(day: Long, onBack: () -> Unit, onStarted: () -> Unit, onEdit:
                 // With only a routine or two, the rest of the screen says how to make more.
                 item(key = "idea") {
                     PunkCard(Modifier.animateItem(), dim = true) {
-                        Sticker("SAVE A DAY, START IT IN ONE TAP", Punk.Yellow, tilt = -2f)
+                        Sticker("SAVE A DAY, START IT IN ONE TAP", Punk.Yellow)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             if (daySets > 0) "Turn ${shortDay(day)}'s workout into a routine, then start it on any day."

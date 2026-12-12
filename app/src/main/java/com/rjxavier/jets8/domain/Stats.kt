@@ -3,7 +3,7 @@ package com.rjxavier.jets8.domain
 import com.rjxavier.jets8.data.ExerciseType
 import com.rjxavier.jets8.data.WorkoutSet
 
-/** Epley estimated one-rep max. Only used to rank sets for the ★; never shown. */
+/** Epley estimated one-rep max: ranks sets for the ★ and drives the EST. 1RM chart. */
 fun e1rm(weight: Double, reps: Int): Double = when {
     reps <= 0 || weight <= 0 -> 0.0
     reps == 1 -> weight
@@ -11,6 +11,7 @@ fun e1rm(weight: Double, reps: Int): Double = when {
 }
 
 enum class Metric(val label: String) {
+    EST_1RM("EST. 1RM"),
     MAX_WEIGHT("MAX WEIGHT"),
     VOLUME("VOLUME"),
     TOTAL_REPS("TOTAL REPS"),
@@ -30,6 +31,7 @@ enum class Metric(val label: String) {
 
     /** Aggregate a single session's sets into one value (stored units). */
     fun of(sets: List<WorkoutSet>): Double = when (this) {
+        EST_1RM -> sets.maxOfOrNull { e1rm(it.weightKg, it.reps) } ?: 0.0
         MAX_WEIGHT -> sets.filter { it.reps > 0 }.maxOfOrNull { it.weightKg } ?: 0.0
         VOLUME -> sets.sumOf { it.weightKg * it.reps }
         TOTAL_REPS -> sets.sumOf { it.reps }.toDouble()
@@ -48,7 +50,8 @@ enum class Metric(val label: String) {
     }
 
     fun display(v: Double, u: Units): String = when (this) {
-        MAX_WEIGHT -> "${u.w(v).clean(1)} ${u.wUnit}"
+        EST_1RM -> "${u.w(v).clean(1)} ${u.wUnit}"
+        MAX_WEIGHT -> "${u.w(v).clean()} ${u.wUnit}"
         VOLUME -> "${compact(u.w(v))} ${u.wUnit}"
         DISTANCE -> "${u.d(v).clean(2)} ${u.dUnit}"
         DURATION -> fmtDuration(v.toInt())
@@ -62,7 +65,8 @@ enum class Metric(val label: String) {
 
     /** The value without its unit, for headline numbers that show the unit underneath. */
     fun number(v: Double, u: Units): String = when (this) {
-        MAX_WEIGHT -> u.w(v).clean(1)
+        EST_1RM -> u.w(v).clean(1)
+        MAX_WEIGHT -> u.w(v).clean()
         VOLUME -> compact(u.w(v))
         DISTANCE -> u.d(v).clean(2)
         DURATION -> fmtDuration(v.toInt())
@@ -73,7 +77,7 @@ enum class Metric(val label: String) {
     }
 
     fun unit(u: Units): String = when (this) {
-        MAX_WEIGHT, VOLUME -> u.wUnit
+        EST_1RM, MAX_WEIGHT, VOLUME -> u.wUnit
         DISTANCE -> u.dUnit
         DURATION -> "time"
         PACE -> "per ${u.dUnit}"
@@ -86,7 +90,7 @@ enum class Metric(val label: String) {
 
     /** Short label for chart axes. */
     fun axis(v: Double, u: Units): String = when (this) {
-        MAX_WEIGHT -> u.w(v).clean(0)
+        EST_1RM, MAX_WEIGHT -> u.w(v).clean(0)
         VOLUME -> compact(u.w(v))
         DISTANCE -> u.d(v).clean(1)
         DURATION -> fmtDuration(v.toInt())
@@ -98,7 +102,7 @@ enum class Metric(val label: String) {
 }
 
 fun metricsFor(type: ExerciseType): List<Metric> = when (type) {
-    ExerciseType.WEIGHT_REPS -> listOf(Metric.MAX_WEIGHT, Metric.VOLUME, Metric.TOTAL_REPS)
+    ExerciseType.WEIGHT_REPS -> listOf(Metric.EST_1RM, Metric.MAX_WEIGHT, Metric.VOLUME, Metric.TOTAL_REPS)
     ExerciseType.REPS -> listOf(Metric.MAX_REPS, Metric.TOTAL_REPS)
     ExerciseType.DISTANCE_TIME -> listOf(Metric.DISTANCE, Metric.DURATION, Metric.PACE, Metric.SPEED, Metric.CALORIES, Metric.INCLINE, Metric.DAMPER)
     ExerciseType.TIME -> listOf(Metric.DURATION, Metric.SPEED, Metric.CALORIES, Metric.INCLINE, Metric.DAMPER)
@@ -143,9 +147,21 @@ fun bestSetId(chronological: List<WorkoutSet>, type: ExerciseType): Long? {
     return bestId
 }
 
-/** Body-mass index from kilograms and centimetres, or null if either is missing. */
+/**
+ * Height-corrected BMI (Trefethen, Oxford 2013): 1.3 × kg ÷ m^2.5. Classic BMI (kg ÷ m²) scores
+ * tall people too heavy and short people too light, because bodies don't scale with height
+ * squared. The 1.3 keeps the same bands, and at 1.70 m the two agree to within 0.1.
+ * Null if weight or height is missing.
+ */
 fun bmi(weightKg: Double, heightCm: Double): Double? =
+    if (weightKg <= 0 || heightCm <= 0) null else 1.3 * weightKg / Math.pow(heightCm / 100, 2.5)
+
+/** Classic BMI, kg ÷ m², shown alongside for comparison with other apps and charts. */
+fun classicBmi(weightKg: Double, heightCm: Double): Double? =
     if (weightKg <= 0 || heightCm <= 0) null else weightKg / ((heightCm / 100) * (heightCm / 100))
+
+/** The weights (kg) that give a BMI of 18.5 to 25 at [heightCm]. */
+fun healthyRange(heightCm: Double): Pair<Double, Double> = (Math.pow(heightCm / 100, 2.5) / 1.3).let { k -> 18.5 * k to 25.0 * k }
 
 /** WHO adult BMI bands. */
 fun bmiCategory(bmi: Double): String = when {
@@ -177,9 +193,24 @@ fun summarize(sets: List<WorkoutSet>) = Summary(
     duration = sets.sumOf { it.durationSec },
 )
 
-/** Heaviest weight lifted for at least N reps, N = 1..12. */
-fun repMaxes(sets: List<WorkoutSet>): List<Pair<Int, WorkoutSet?>> =
-    (1..12).map { n -> n to sets.filter { it.reps >= n && it.weightKg > 0 }.maxByOrNull { it.weightKg } }
+/** One rep max cell: the weight for [reps] reps, measured or [estimated] from the best set. */
+data class RepMax(val reps: Int, val weightKg: Double, val estimated: Boolean)
+
+/**
+ * 1RM up to the most reps done (12 at most). A rep count you've actually done shows the heaviest
+ * weight for at least that many reps; one you haven't is estimated from your best set (Epley),
+ * never less than what you've already lifted for more reps.
+ */
+fun repMaxes(sets: List<WorkoutSet>): List<RepMax> {
+    val lifts = sets.filter { it.reps > 0 && it.weightKg > 0 }
+    if (lifts.isEmpty()) return emptyList()
+    val done = lifts.mapTo(HashSet()) { it.reps }
+    val best = lifts.maxOf { e1rm(it.weightKg, it.reps) }
+    return (1..minOf(12, lifts.maxOf { it.reps })).map { n ->
+        val floor = lifts.filter { it.reps >= n }.maxOf { it.weightKg }
+        if (n in done) RepMax(n, floor, false) else RepMax(n, maxOf(floor, if (n == 1) best else best / (1 + n / 30.0)), true)
+    }
+}
 
 /** Measured by distance or time rather than reps. */
 val ExerciseType.isTimed: Boolean get() = this == ExerciseType.DISTANCE_TIME || this == ExerciseType.TIME
@@ -243,3 +274,77 @@ fun suggestNext(last: List<WorkoutSet>, type: ExerciseType, stepKg: Double, targ
         }
     }
 }
+
+// ───────────────────────── strength over time
+
+/**
+ * Sets with a believable pace: distance and time, and slower than 1:00 per km (60 km/h), so a
+ * mistyped time can't drag a pace average to 0:50 /km.
+ */
+fun List<WorkoutSet>.paced(): List<WorkoutSet> = filter { it.distanceKm > 0 && it.durationSec > 0 && !it.tooFast() }
+
+/** Faster than 1:00 per km (60 km/h): a mistyped time, not a real effort. */
+fun WorkoutSet.tooFast(): Boolean = distanceKm > 0 && durationSec > 0 && durationSec / distanceKm < 60
+
+// ───────────────────────── sanity checks before saving
+
+/**
+ * Why a set about to be saved looks like a typo, or null if it looks fine. [history] is the
+ * exercise's other working sets, oldest first. The user can still save it; this only asks.
+ */
+fun setWarning(s: WorkoutSet, type: ExerciseType, history: List<WorkoutSet>, u: Units): String? {
+    // Full plate precision, so 71.25 doesn't read as 71.3.
+    fun w(kg: Double) = "${u.w(kg).clean()} ${u.wUnit}"
+    fun d(km: Double) = "${u.d(km).clean(2)} ${u.dUnit}"
+    when (type) {
+        ExerciseType.WEIGHT_REPS -> {
+            if (s.reps > 50) return "${s.reps} reps is a lot for one set."
+            if (s.weightKg > 500) return "${w(s.weightKg)} is more than any lift on record."
+            val past = history.filter { !it.warmup && it.id != s.id }
+            val top = past.maxOfOrNull { it.weightKg } ?: 0.0
+            if (top >= 10 && s.weightKg > top * 1.5 && s.weightKg - top >= 10) return "${w(s.weightKg)} is far above your heaviest set (${w(top)})."
+            val lastDay = past.lastOrNull()?.epochDay
+            val lastTop = past.filter { it.epochDay == lastDay }.maxOfOrNull { it.weightKg } ?: 0.0
+            if (!s.warmup && lastTop >= 10 && s.weightKg < lastTop * 0.4) {
+                return if (s.weightKg <= 0) "No weight entered. Your last top set was ${w(lastTop)}."
+                else "${w(s.weightKg)} is far below your last top set (${w(lastTop)})."
+            }
+        }
+        ExerciseType.REPS -> if (s.reps > 200) return "${s.reps} reps is a lot for one set."
+        ExerciseType.DISTANCE_TIME -> {
+            if (s.tooFast()) {
+                val perHour = u.d(s.distanceKm) / (s.durationSec / 3600.0)
+                return "${d(s.distanceKm)} in ${fmtDuration(s.durationSec)} is ${perHour.clean(0)} ${u.dUnit}/h."
+            }
+            if (s.distanceKm > 200) return "${d(s.distanceKm)} is a very long way for one set."
+            if (s.durationSec > 6 * 3600) return "${fmtDuration(s.durationSec)} is over six hours."
+        }
+        ExerciseType.TIME -> if (s.durationSec > 6 * 3600) return "${fmtDuration(s.durationSec)} is over six hours."
+    }
+    return null
+}
+
+/** Why a weigh-in looks like a typo, or null: off the scale, or far from the trend around that day. */
+fun weighInWarning(kg: Double, trendKg: Double?, u: Units): String? {
+    fun w(v: Double) = "${u.w(v).clean(1)} ${u.wUnit}"
+    if (kg < 25 || kg > 300) return "${w(kg)} looks off for a body weight."
+    if (trendKg != null && kotlin.math.abs(kg - trendKg) > 5) return "${w(kg)} is ${w(kotlin.math.abs(kg - trendKg))} from your trend (${w(trendKg)})."
+    return null
+}
+
+/** One lift's best estimated 1RM in its first session of a period, and its best over the period. */
+data class LiftGain(val exerciseId: Long, val fromKg: Double, val toKg: Double) {
+    val ratio: Double get() = if (fromKg > 0) toKg / fromKg - 1 else 0.0
+}
+
+/** Estimated-1RM gains per weighted lift across [sets] (needs two sessions or more), biggest first. */
+fun e1rmGains(sets: List<WorkoutSet>): List<LiftGain> =
+    sets.filter { it.reps > 0 && it.weightKg > 0 }.groupBy { it.exerciseId }.mapNotNull { (id, s) ->
+        val firstDay = s.minOf { it.epochDay }
+        if (s.all { it.epochDay == firstDay }) return@mapNotNull null
+        LiftGain(id, s.filter { it.epochDay == firstDay }.maxOf { e1rm(it.weightKg, it.reps) }, s.maxOf { e1rm(it.weightKg, it.reps) })
+    }.sortedByDescending { it.ratio }
+
+/** Body weight on [day]: the last weigh-in on or before it, else the first one after. */
+fun weightOn(day: Long, weighIns: List<Pair<Long, Double>>): Double? =
+    weighIns.lastOrNull { it.first <= day }?.second ?: weighIns.firstOrNull()?.second

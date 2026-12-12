@@ -67,7 +67,16 @@ data class WorkoutSet(
     @ColumnInfo(defaultValue = "0") val incline: Double = 0.0,
     /** Rower, ski erg or air bike damper setting, 1 to 10. */
     @ColumnInfo(defaultValue = "0") val damper: Int = 0,
+    /** A warm-up set: shown in the log, left out of volume, records and suggestions. */
+    @ColumnInfo(defaultValue = "0") val warmup: Boolean = false,
 )
+
+/** Only the sets that count: warm-ups are logged but never scored. */
+fun List<WorkoutSet>.working(): List<WorkoutSet> = if (none { it.warmup }) this else filterNot { it.warmup }
+
+/** On [epochDay], [exerciseId] is done as a superset with the exercise logged just before it. */
+@Entity(tableName = "superset_links", primaryKeys = ["epochDay", "exerciseId"])
+data class SupersetLink(val epochDay: Long, val exerciseId: Long)
 
 @Entity(tableName = "body_weight", indices = [Index(value = ["epochDay"], unique = true)])
 data class BodyWeight(
@@ -123,7 +132,7 @@ data class RoutineItem(
 data class RoutineUse(val routineId: Long, val lastDay: Long)
 
 /** Query result: one trained day's totals. */
-data class DaySummary(val epochDay: Long, val sets: Int, val exercises: Int)
+data class DaySummary(val epochDay: Long, val sets: Int, val exercises: Int, val volumeKg: Double = 0.0)
 
 /** Query result: one exercise trained on a day. */
 data class DayExerciseName(val epochDay: Long, val name: String)

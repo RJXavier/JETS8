@@ -13,9 +13,9 @@ internal const val DB_FILE = "jets8.db"
 @Database(
     entities = [
         Category::class, Exercise::class, WorkoutSet::class, BodyWeight::class, WorkoutDay::class,
-        Routine::class, RoutineItem::class,
+        Routine::class, RoutineItem::class, SupersetLink::class,
     ],
-    version = 6,
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -89,9 +89,55 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v7 adds tape measurements and typed-in body fat / lean mass. */
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tape` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `value` REAL NOT NULL, `source` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tape_epochDay_kind` ON `tape` (`epochDay`, `kind`)")
+            }
+        }
+
+        /** v8 adds warm-up sets and supersets. Existing logs are kept. */
+        internal val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sets` ADD COLUMN `warmup` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `superset_links` (`epochDay` INTEGER NOT NULL, `exerciseId` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`epochDay`, `exerciseId`))",
+                )
+            }
+        }
+
+        /** v9 drops tape measurements and typed-in body fat: body is weight and BMI only. */
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `tape`")
+            }
+        }
+
+        /** v10 adds a wider exercise library. Names already taken (any case) are left alone. */
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for ((cat, list) in Seed.v10) {
+                    db.execSQL(
+                        "INSERT INTO categories (name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = ? COLLATE NOCASE)",
+                        arrayOf<Any>(cat, cat),
+                    )
+                    for ((name, type) in list) db.execSQL(
+                        "INSERT INTO exercises (name, categoryId, type) SELECT ?, id, ? FROM categories " +
+                            "WHERE name = ? COLLATE NOCASE AND NOT EXISTS (SELECT 1 FROM exercises WHERE name = ? COLLATE NOCASE) LIMIT 1",
+                        arrayOf<Any>(name, type.name, cat, name),
+                    )
+                }
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, DB_FILE)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
     }
 }

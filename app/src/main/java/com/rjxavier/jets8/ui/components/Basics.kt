@@ -17,11 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -66,20 +67,18 @@ fun InkLine(thickness: Dp = 1.5.dp, color: Color = Punk.Ink) {
     Box(Modifier.fillMaxWidth().height(thickness).background(color))
 }
 
-/** A label sticker. Sleek version: no tilt unless asked. */
+/** A label sticker. */
 @Composable
 fun Sticker(
     text: String,
     bg: Color,
     modifier: Modifier = Modifier,
     fg: Color = onColor(bg),
-    tilt: Float = 0f,
     style: TextStyle = T.chip,
     onClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier
-            .rotate(tilt)
             .background(bg)
             .border(1.5.dp, Punk.Ink)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -95,7 +94,7 @@ fun Dot(color: Color, size: Dp = 10.dp) {
 
 /**
  * The all-time-best marker: a small red PR sticker. [stamp] slaps it down oversized and turned
- * when the record is set, then it settles at a slight tilt.
+ * when the record is set, then it settles level.
  */
 @Composable
 fun Star(size: Int = 14, stamp: Boolean = false) {
@@ -103,7 +102,7 @@ fun Star(size: Int = 14, stamp: Boolean = false) {
     if (stamp) LaunchedEffect(Unit) { scale.animateTo(1f, Motion.pop()) }
     Box(
         Modifier
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value; rotationZ = -4f + (scale.value - 1f) * -16f }
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value; rotationZ = (scale.value - 1f) * -16f }
             .background(Punk.Red)
             .border(1.5.dp, Punk.Ink)
             .padding(horizontal = 4.dp)
@@ -225,6 +224,37 @@ fun EmptyLine(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+}
+
+/**
+ * Help lines that disappear for good once you've done what they describe (tapped a set to edit
+ * it, say). Kept in settings so they stay gone.
+ */
+object Hints {
+    const val EDIT_SET = "edit_set"
+    const val LOG_CARD = "log_card"
+    const val CAL_DAY = "cal_day"
+    const val CHART = "chart"
+    const val AUTO_REST = "auto_rest"
+
+    val done = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+    private var persist: (Set<String>) -> Unit = {}
+
+    fun bind(initial: Set<String>, save: (Set<String>) -> Unit) { done.value = initial; persist = save }
+
+    /** Marks [id] as learned; its hint won't show again. */
+    fun used(id: String) {
+        if (id in done.value) return
+        done.value = done.value + id
+        persist(done.value)
+    }
+}
+
+/** [Hint] until [id] has been [Hints.used]. */
+@Composable
+fun OnceHint(id: String, text: String, modifier: Modifier = Modifier) {
+    val done by Hints.done.collectAsState()
+    if (id !in done) Hint(text, modifier)
 }
 
 /** Whole-screen "nothing here yet" message with a red sticker title. */

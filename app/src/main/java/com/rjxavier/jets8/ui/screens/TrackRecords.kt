@@ -3,6 +3,7 @@ package com.rjxavier.jets8.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,14 @@ fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
         }
     }
     val records = remember(allSets, ex.type, u) { bests(ex.type, allSets, u).take(3) }
+    val weighIns = rememberApp().repo.bodyWeights.collectAsState(emptyList()).value
+    // The best estimated 1RM against body weight that day, once there's a weigh-in to go on.
+    val relative = remember(allSets, weighIns, ex.type) {
+        if (ex.type != ExerciseType.WEIGHT_REPS) null
+        else allSets.filter { it.reps > 0 }.maxByOrNull { e1rm(it.weightKg, it.reps) }?.let { s ->
+            weightOn(s.epochDay, weighIns.map { it.epochDay to it.weightKg })?.let { bw -> e1rm(s.weightKg, s.reps) / bw }
+        }
+    }
     var open by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -72,9 +81,10 @@ fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
                         }
                     }
                 }
+                relative?.let { Text("Est. 1RM is ${it.clean(2)}× your body weight", style = T.tiny.copy(color = Punk.Muted), modifier = Modifier.padding(bottom = 4.dp)) }
             }
         }
-        item(key = "chart") { ExerciseProgressChart(ex, allSets) }
+        item(key = "chart") { ExerciseProgressChart(ex, allSets, headline = false) }
         item(key = "sessions") {
             // Every session can be a long list, so it stays folded until asked for.
             PunkCard(title = "SESSIONS", trailing = {
@@ -113,22 +123,24 @@ fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
                 Column {
                     SectionLabel("REP MAXES · ${u.wUnit}")
                     PunkCard {
-                        // Only the rep counts you've done, plus the next one up as a target.
+                        // Rep counts you've done are measured; the rest are estimated and marked ~.
                         val all = repMaxes(allSets)
-                        val shown = all.filter { it.second != null } + listOfNotNull(all.firstOrNull { it.second == null })
-                        shown.chunked(6).forEachIndexed { row, chunk ->
+                        all.chunked(6).forEachIndexed { row, chunk ->
                             if (row > 0) Hairline()
                             Row(Modifier.padding(vertical = 6.dp)) {
-                                chunk.forEach { (n, s) ->
+                                chunk.forEach { m ->
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("${n}RM", style = T.tiny.copy(color = Punk.Muted))
-                                        if (s != null) Text(u.w(s.weightKg).clean(1), style = T.cell, textAlign = TextAlign.Center)
-                                        else Text("NEXT", style = T.chip, modifier = Modifier.dashedBorder(color = Punk.Ink).padding(horizontal = 4.dp, vertical = 1.dp))
+                                        Text("${m.reps}RM", style = T.tiny.copy(color = Punk.Muted))
+                                        Text(
+                                            (if (m.estimated) "~" else "") + u.w(m.weightKg).clean(if (m.estimated) 1 else 2),
+                                            style = T.cell.copy(color = if (m.estimated) Punk.Muted else Punk.Ink), textAlign = TextAlign.Center, maxLines = 1,
+                                        )
                                     }
                                 }
                                 repeat(6 - chunk.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
+                        if (all.any { it.estimated }) Text("~ estimated from your best set", style = T.tiny.copy(color = Punk.Muted), modifier = Modifier.padding(bottom = 4.dp))
                     }
                 }
             }
@@ -139,7 +151,7 @@ fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
                 SectionLabel("LIFETIME")
                 val parts = buildList {
                     add("${sum.sessions} sessions")
-                    add("${sum.sets} sets")
+                    add("${sum.sets} ${if (sum.sets == 1) "set" else "sets"}")
                     when (ex.type) {
                         ExerciseType.WEIGHT_REPS -> { add("${sum.reps} reps"); add("${compact(u.w(sum.volume))} ${u.wUnit}") }
                         ExerciseType.REPS -> add("${sum.reps} reps")
@@ -149,14 +161,14 @@ fun HistoryTab(ex: Exercise, allSets: List<WorkoutSet>) {
                     allSets.sumOf { it.calories }.takeIf { it > 0 }?.let { add("$it kcal") }
                 }
                 LedStrip(parts.joinToString(" · "), Modifier.fillMaxWidth(), fontSize = 14, ticker = true)
-                Text("first logged ${dayLabel(allSets.first().epochDay)} · PR: beat every session before it", style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = Modifier.padding(top = 6.dp))
+                Text("first logged ${dayLabel(allSets.first().epochDay)}", style = T.tiny.copy(color = Punk.Muted).onPage(), modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
 }
 
 /** One session in a line, e.g. "4 sets · top 141.25 × 5" or "5.6 km · 32:40". */
-private fun sessionLine(type: ExerciseType, sets: List<WorkoutSet>, u: Units): String {
+internal fun sessionLine(type: ExerciseType, sets: List<WorkoutSet>, u: Units): String {
     val sum = summarize(sets)
     return when (type) {
         ExerciseType.WEIGHT_REPS -> {
@@ -178,10 +190,12 @@ private fun bests(type: ExerciseType, sets: List<WorkoutSet>, u: Units): List<He
     fun from(s: WorkoutSet) = "${formatSet(s, type, u)} · ${shortDay(s.epochDay)}"
     when (type) {
         ExerciseType.WEIGHT_REPS -> {
+            sets.maxByOrNull { e1rm(it.weightKg, it.reps) }?.takeIf { it.reps > 0 }?.let {
+                add(HeadlineCell("EST. 1RM", u.w(e1rm(it.weightKg, it.reps)).clean(1), u.wUnit, from(it)))
+            }
             sets.filter { it.reps > 0 }.maxByOrNull { it.weightKg }?.let {
                 add(HeadlineCell("MAX WEIGHT", u.w(it.weightKg).clean(), u.wUnit, from(it)))
             }
-            sets.maxByOrNull { it.reps }?.let { add(HeadlineCell("MAX REPS", "${it.reps}", "reps", from(it))) }
             byDay.maxByOrNull { e -> e.value.sumOf { it.weightKg * it.reps } }?.let { e ->
                 add(HeadlineCell("BEST SESSION", compact(u.w(e.value.sumOf { it.weightKg * it.reps })), "${u.wUnit} volume", "${e.value.size} sets · ${shortDay(e.key)}"))
             }
@@ -195,7 +209,7 @@ private fun bests(type: ExerciseType, sets: List<WorkoutSet>, u: Units): List<He
         ExerciseType.DISTANCE_TIME -> {
             sets.maxByOrNull { it.distanceKm }?.let { add(HeadlineCell("LONGEST", u.d(it.distanceKm).clean(2), u.dUnit, shortDay(it.epochDay))) }
             sets.maxByOrNull { it.durationSec }?.let { add(HeadlineCell("LONGEST TIME", fmtDuration(it.durationSec), "time", shortDay(it.epochDay))) }
-            sets.filter { it.distanceKm > 0 && it.durationSec > 0 }.minByOrNull { it.durationSec / it.distanceKm }?.let {
+            sets.paced().minByOrNull { it.durationSec / it.distanceKm }?.let {
                 add(HeadlineCell("BEST PACE", fmtDuration(u.pace(it.durationSec / it.distanceKm).toInt()), "per ${u.dUnit}", shortDay(it.epochDay)))
             }
             sets.maxByOrNull { setSpeed(it) }?.takeIf { setSpeed(it) > 0 }?.let {

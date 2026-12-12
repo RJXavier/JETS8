@@ -22,6 +22,8 @@ class Jets8App : Application() {
         super.onCreate()
         repo = Repository(AppDatabase.build(this))
         prefs = Prefs(this)
+        com.rjxavier.jets8.ui.components.Wall.init(this)
+        com.rjxavier.jets8.ui.components.Hints.bind(prefs.hintsDone, prefs::setHintsDone)
         appScope.launch { repo.seedIfEmpty() }
     }
 }

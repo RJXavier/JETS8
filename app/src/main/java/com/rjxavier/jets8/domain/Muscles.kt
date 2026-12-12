@@ -27,19 +27,20 @@ private val RULES: List<Rule> =
     listOf(
         // Order matters: the first rule with a matching key wins ("leg curl" before "curl").
         rule("calf", primary = listOf(CALVES)),
-        rule("hip thrust", "glute", "bridge", primary = listOf(GLUTES), secondary = listOf(HAMSTRINGS)),
+        rule("hip thrust", "glute", "bridge", "pull through", "swing", primary = listOf(GLUTES), secondary = listOf(HAMSTRINGS)),
         rule("abduct", primary = listOf(GLUTES)),
         rule("adduct", primary = listOf(ADDUCTORS)),
         rule("romanian", "rdl", "stiff leg", "good morning", primary = listOf(HAMSTRINGS, GLUTES), secondary = listOf(LOWER_BACK)),
-        rule("deadlift", primary = listOf(GLUTES, HAMSTRINGS, LOWER_BACK), secondary = listOf(QUADS, TRAPS, UPPER_BACK, FOREARMS)),
+        rule("power clean", "hang clean", "clean and jerk", "snatch", "thruster", "get up", primary = listOf(QUADS, GLUTES, TRAPS), secondary = listOf(HAMSTRINGS, FRONT_DELTS, LOWER_BACK)),
+        rule("deadlift", "rack pull", primary = listOf(GLUTES, HAMSTRINGS, LOWER_BACK), secondary = listOf(QUADS, TRAPS, UPPER_BACK, FOREARMS)),
         rule("leg curl", "hamstring", "nordic", primary = listOf(HAMSTRINGS)),
         rule("leg extension", primary = listOf(QUADS)),
-        rule("squat", "lunge", "leg press", "step up", "hack", primary = listOf(QUADS, GLUTES), secondary = listOf(ADDUCTORS, HAMSTRINGS)),
+        rule("squat", "lunge", "leg press", "step up", "hack", "wall sit", "box jump", primary = listOf(QUADS, GLUTES), secondary = listOf(ADDUCTORS, HAMSTRINGS)),
         rule("hyperextension", "back extension", "superman", primary = listOf(LOWER_BACK), secondary = listOf(GLUTES, HAMSTRINGS)),
         rule("close grip", " dip", primary = listOf(TRICEPS, CHEST), secondary = listOf(FRONT_DELTS)),
         rule("tricep", "pushdown", "skull", "kickback", primary = listOf(TRICEPS)),
         rule("farmer", primary = listOf(FOREARMS), secondary = listOf(TRAPS)),
-        rule("wrist", "forearm", "gripper", "grip trainer", "hand grip", primary = listOf(FOREARMS)),
+        rule("wrist", "forearm", "plate pinch", "dead hang", "gripper", "grip trainer", "hand grip", primary = listOf(FOREARMS)),
         rule("hammer", primary = listOf(BICEPS, FOREARMS)),
         rule("curl", primary = listOf(BICEPS), secondary = listOf(FOREARMS)),
         rule("face pull", "rear delt", "reverse fly", "reverse pec", primary = listOf(REAR_DELTS), secondary = listOf(TRAPS, UPPER_BACK)),
@@ -48,15 +49,15 @@ private val RULES: List<Rule> =
         rule("lateral raise", "side raise", primary = listOf(FRONT_DELTS, REAR_DELTS)),
         rule("front raise", primary = listOf(FRONT_DELTS)),
         rule(
-            "overhead press", "shoulder press", "military", "arnold", "push press", "seated dumbbell press", "pike",
+            "overhead press", "shoulder press", "military", "arnold", "push press", "seated dumbbell press", "pike", "handstand", "landmine press",
             primary = listOf(FRONT_DELTS), secondary = listOf(TRICEPS, TRAPS),
         ),
         rule("bench", "chest press", "push up", "pushup", "press up", primary = listOf(CHEST), secondary = listOf(FRONT_DELTS, TRICEPS)),
         rule(" fly", "flye", "crossover", "pec deck", primary = listOf(CHEST), secondary = listOf(FRONT_DELTS)),
-        rule("pull up", "pullup", "chin up", "chinup", "pulldown", "pullover", primary = listOf(UPPER_BACK), secondary = listOf(BICEPS, REAR_DELTS)),
-        rule(" row", primary = listOf(UPPER_BACK, TRAPS), secondary = listOf(BICEPS, REAR_DELTS)),
-        rule("oblique", "twist", "side plank", "woodchop", "side bend", primary = listOf(OBLIQUES), secondary = listOf(ABS)),
-        rule("plank", "rollout", "hollow", primary = listOf(ABS), secondary = listOf(OBLIQUES)),
+        rule("pull up", "pullup", "chin up", "chinup", "pulldown", "pullover", "inverted row", primary = listOf(UPPER_BACK), secondary = listOf(BICEPS, REAR_DELTS)),
+        rule(" row", "meadows", primary = listOf(UPPER_BACK, TRAPS), secondary = listOf(BICEPS, REAR_DELTS)),
+        rule("oblique", "twist", "side plank", "woodchop", "side bend", "pallof", primary = listOf(OBLIQUES), secondary = listOf(ABS)),
+        rule("plank", "rollout", "hollow", "dead bug", "dragon flag", "l sit", "mountain climber", primary = listOf(ABS), secondary = listOf(OBLIQUES)),
         rule("crunch", "sit up", "situp", "leg raise", "knee raise", "v up", primary = listOf(ABS)),
     )
 
@@ -77,6 +78,7 @@ fun categoryWork(categoryName: String): MuscleWork {
         "hamstring" in n -> MuscleWork(listOf(HAMSTRINGS))
         "quad" in n -> MuscleWork(listOf(QUADS))
         "calf" in n || "calves" in n -> MuscleWork(listOf(CALVES))
+        "full body" in n -> MuscleWork(listOf(QUADS, GLUTES, UPPER_BACK), listOf(HAMSTRINGS, FRONT_DELTS, ABS))
         "leg" in n -> MuscleWork(listOf(QUADS, HAMSTRINGS, GLUTES), listOf(CALVES, ADDUCTORS))
         else -> MuscleWork.NONE
     }

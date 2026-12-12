@@ -54,4 +54,11 @@ class FormatTest {
         assertEquals("mph", u.sUnit)
         assertEquals("km/h", Units(true, false, true).sUnit)
     }
+
+    @Test fun customStepClampsAndRounds() {
+        assertEquals(0.75, customStep(0.75), 0.0)
+        assertEquals(1.13, customStep(1.125), 0.0)
+        assertEquals(STEP_MIN, customStep(0.0), 0.0)
+        assertEquals(STEP_MAX, customStep(80.0), 0.0)
+    }
 }

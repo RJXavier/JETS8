@@ -16,6 +16,7 @@ import com.rjxavier.jets8.data.Repository
 import com.rjxavier.jets8.data.Routine
 import com.rjxavier.jets8.data.RoutineItem
 import com.rjxavier.jets8.data.WorkoutSet
+import com.rjxavier.jets8.data.working
 import com.rjxavier.jets8.domain.bestSetId
 import com.rjxavier.jets8.domain.today
 import com.rjxavier.jets8.domain.weekStart
@@ -75,9 +76,20 @@ class DayLog(
     val bestIds: Set<Long>,
     val name: String,
     val planned: List<RoutineItem>,
+    /** Each exercise's previous session (working sets only), for the LAST TIME card. */
+    val lastTime: Map<Long, List<WorkoutSet>> = emptyMap(),
+    /** Exercises joined to the one before them as a superset. */
+    val linked: Set<Long> = emptySet(),
 ) {
     /** Planned exercises with nothing logged yet. */
     val todo: List<RoutineItem> = planned.filter { p -> grouped.none { it.first == p.exerciseId } }
+
+    /** Minutes from the first set saved to the last; null when there's no real span to show. */
+    val minutes: Int? = sets.takeIf { it.size >= 2 }
+        ?.let { ((it.maxOf { s -> s.createdAt } - it.minOf { s -> s.createdAt }) / 60_000).toInt() }
+        // shortcut: imported or copied sets have made-up save times a millisecond apart, so
+        // anything under 5 minutes or over 5 hours is treated as unknown.
+        ?.takeIf { it in 5..300 }
 }
 
 class LogViewModel(private val repo: Repository) : ViewModel() {
@@ -89,8 +101,12 @@ class LogViewModel(private val repo: Repository) : ViewModel() {
     /** Everything a day's page shows. Collected per day, so pages can slide in and out together. */
     fun day(day: Long): Flow<DayLog> =
         combine(repo.setsOnDay(day), repo.historyOfExercisesOn(day), repo.workoutDay(day), library.exercises, repo.plannedOn(day)) { sets, history, name, ex, planned ->
-            val best = history.groupBy { it.exerciseId }.mapNotNull { (id, s) -> ex[id]?.let { bestSetId(s, it.type) } }.toHashSet()
-            DayLog(sets, sets.groupBy { it.exerciseId }.toList(), best, name?.name.orEmpty(), planned)
+            val byEx = history.working().groupBy { it.exerciseId }
+            val best = byEx.mapNotNull { (id, s) -> ex[id]?.let { bestSetId(s, it.type) } }.toHashSet()
+            val last = byEx.mapNotNull { (id, s) -> s.lastOrNull { it.epochDay < day }?.epochDay?.let { d -> id to s.filter { it.epochDay == d } } }.toMap()
+            DayLog(sets, sets.groupBy { it.exerciseId }.toList(), best, name?.name.orEmpty(), planned, last)
+        }.combine(repo.supersetLinks(day)) { log, links ->
+            DayLog(log.sets, log.grouped, log.bestIds, log.name, log.planned, log.lastTime, links)
         }.flowOn(Dispatchers.Default)
 
     fun stopRoutine(day: Long) = viewModelScope.launch { repo.stopRoutine(day) }
@@ -121,13 +137,15 @@ class CalendarData(
     val names: Map<Long, String>,
     /** trained day -> its exercises, for days without a name */
     val exercises: Map<Long, List<String>> = emptyMap(),
+    /** trained day -> weight lifted (working sets) */
+    val volume: Map<Long, Double> = emptyMap(),
 ) {
     val trained: Set<Long> = days.keys
 }
 
 class CalendarViewModel(repo: Repository) : ViewModel() {
     val data: StateFlow<CalendarData?> = combine(repo.daySummaries, repo.workoutDays, repo.dayExerciseNames) { days, names, exNames ->
-        CalendarData(days.associate { it.epochDay to (it.sets to it.exercises) }, names.filter { it.name.isNotBlank() }.associate { it.epochDay to it.name }, exNames)
+        CalendarData(days.associate { it.epochDay to (it.sets to it.exercises) }, names.filter { it.name.isNotBlank() }.associate { it.epochDay to it.name }, exNames, days.associate { it.epochDay to it.volumeKg })
     }.flowOn(Dispatchers.Default).state(this, null)
 }
 
@@ -155,7 +173,7 @@ class StatsViewModel(private val repo: Repository) : ViewModel() {
     val counts: StateFlow<Map<Long, Int>> = repo.exerciseCounts.state(this, emptyMap())
 
     /** Null until loaded; an empty [StatsData.trainedDays] means nothing has been logged yet. */
-    val data: StateFlow<StatsData?> = combine(repo.setsSince(today() - 90), repo.trainedDays) { recent, days ->
+    val data: StateFlow<StatsData?> = combine(repo.setsSince(today() - 90).map { it.working() }, repo.trainedDays) { recent, days ->
         val t = today()
         val weeks = days.map { weekStart(it) }.toHashSet()
         var w = weekStart(t)
@@ -173,7 +191,7 @@ class StatsViewModel(private val repo: Repository) : ViewModel() {
         StatsData(recent, days.toHashSet(), streak, best, recent.groupBy { weekStart(it.epochDay) })
     }.flowOn(Dispatchers.Default).state(this, null)
 
-    fun setsFor(exerciseId: Long): Flow<List<WorkoutSet>> = repo.setsForExercise(exerciseId)
+    fun setsFor(exerciseId: Long): Flow<List<WorkoutSet>> = repo.setsForExercise(exerciseId).map { it.working() }
 }
 
 // ───────────────────────── BODY
@@ -188,11 +206,12 @@ class BodyViewModel(private val repo: Repository) : ViewModel() {
         repo.deleteBodyWeight(b)
         offerUndo { viewModelScope.launch { repo.restoreBodyWeight(b) } }
     }
+
 }
 
 // ───────────────────────── TRACK
 
-class TrackViewModel(private val repo: Repository, exerciseId: Long, day: Long) : ViewModel() {
+class TrackViewModel(private val repo: Repository, private val exerciseId: Long, private val day: Long) : ViewModel() {
     val library = Library(repo, this)
 
     /** This exercise's target in the routine started on the day, if there is one. */
@@ -212,6 +231,26 @@ class TrackViewModel(private val repo: Repository, exerciseId: Long, day: Long) 
     /** (loaded, exercise): a deleted exercise loads as null and must not read as "still loading". */
     val exercise: StateFlow<Pair<Boolean, Exercise?>> = repo.exercise(exerciseId).map { true to it }.state(this, false to null)
     val sets: StateFlow<List<WorkoutSet>> = repo.setsForExercise(exerciseId).state(this, emptyList())
+
+    /**
+     * The exercise logged just before this one on the day (or the last one, if this hasn't been
+     * logged yet), and whether this one is supersetted to it.
+     */
+    val previous: StateFlow<Pair<Long, Boolean>?> = combine(repo.setsOnDay(day), repo.supersetLinks(day)) { sets, links ->
+        val order = sets.map { it.exerciseId }.distinct()
+        val i = order.indexOf(exerciseId)
+        val prev = if (i < 0) order.lastOrNull() else order.getOrNull(i - 1)
+        prev?.let { it to (exerciseId in links) }
+    }.state(this, null)
+
+    fun setSuperset(on: Boolean) = viewModelScope.launch { repo.setSuperset(day, exerciseId, on) }
+
+    /** True when the exercise after this one on the day is supersetted to it: no rest in between. */
+    val supersetNext: StateFlow<Boolean> = combine(repo.setsOnDay(day), repo.supersetLinks(day)) { sets, links ->
+        val order = sets.map { it.exerciseId }.distinct()
+        val i = order.indexOf(exerciseId)
+        i >= 0 && order.getOrNull(i + 1) in links
+    }.state(this, false)
     val categories: StateFlow<List<Category>> = repo.categories.state(this, emptyList())
     val editor = ExerciseEditor(repo, this)
 

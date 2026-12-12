@@ -62,15 +62,14 @@ fun ProgressScreen() {
         if (exMap[exB] == null || counts[exB] == null) exB = trained.firstOrNull { it.id != exA }?.id ?: -1L
     }
 
-    var showCompare by rememberSaveable { mutableStateOf(false) }
-    var side by rememberSaveable { mutableIntStateOf(0) } // 0 = lifts, 1 = cardio
+    var side by rememberSaveable { mutableIntStateOf(0) } // 0 = training, 1 = strength, 2 = cardio
     val a = exMap[exA]
     val b = exMap[exB]
     val setsA by remember(a?.id) { a?.let { vm.setsFor(it.id) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val setsB by remember(b?.id) { b?.let { vm.setsFor(it.id) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "STATS", jp = "記録")
+        AppHeader(section = "STATS")
         val data = loaded ?: return@Column
         if (data.trainedDays.isEmpty()) {
             EmptyState("NO SIGNAL", "Log some workouts and your progress, comparisons and graphs will appear here.")
@@ -80,24 +79,24 @@ fun ProgressScreen() {
             contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin),
             verticalArrangement = Arrangement.spacedBy(Page.Gap),
         ) {
-            item(key = "side") { Segmented(listOf("LIFTS", "CARDIO"), side) { side = it } }
-            if (side == 1) {
+            item(key = "side") { Segmented(listOf("TRAINING", "STRENGTH", "CARDIO"), side) { side = it } }
+            if (side == 2) {
                 item(key = "cardio") { CardioPanel(data, exMap, categories) }
                 return@LazyColumn
             }
-            item(key = "overview") { OverviewPanel(data, u) }
-            item(key = "weekly") { WeeklyPanel(data, u) }
-            item(key = "split") { SplitPanel(data.recent, exMap, categories) }
-            item(key = "muscles") { WeekMusclePanel(data.recent, exMap, categories) }
-            item(key = "toggle") {
-                PunkButton(
-                    if (showCompare) "HIDE EXERCISE ANALYSIS" else "EXERCISE ANALYSIS ›",
-                    { showCompare = !showCompare }, Modifier.fillMaxWidth(), BtnStyle.SECONDARY,
-                )
+            // TRAINING: how much and how often. STRENGTH: how strong, lift by lift.
+            if (side == 0) {
+                item(key = "overview") { OverviewPanel(data, u) }
+                item(key = "weekly") { WeeklyPanel(data, u) }
+                item(key = "split") { SplitPanel(data.recent, exMap, categories) }
+                item(key = "muscles") { WeekMusclePanel(data.recent, exMap, categories) }
+                return@LazyColumn
             }
-            if (showCompare) {
+            item(key = "strength") { StrengthPanel(data.recent, exMap) }
+            run {
                 item(key = "pickers") {
                     Column(Modifier.animateItem()) {
+                        SectionLabel("EXERCISE ANALYSIS")
                         Segmented(listOf("SINGLE", "VS EXERCISE", "VS PERIOD"), mode) { mode = it }
                         Spacer(Modifier.height(Page.Gap))
                         SelectorBox(if (mode == 1) "EXERCISE A" else "EXERCISE", a?.name ?: "Select…", Punk.Led) { picking = 1 }
@@ -134,6 +133,7 @@ fun ProgressScreen() {
                     }
                 }
             }
+            item(key = "year") { YearPanel(exMap) }
         }
     }
 
@@ -172,7 +172,7 @@ private fun OverviewPanel(data: StatsData, u: Units) {
     SectionedTile(
         listOf(
             listOf(
-                TileCell("VOLUME · 30D", compact(u.w(v30)), u.wUnit, "$d2 vs prev", c2, weight = 1.35f),
+                TileCell("VOLUME · 30D", compact(u.w(v30)), u.wUnit, d2, c2, weight = 1.35f),
                 TileCell("SESSIONS · 30D", "$s30", "", d1, c1),
             ),
             listOf(
@@ -228,7 +228,7 @@ private fun SplitPanel(all: List<WorkoutSet>, exMap: Map<Long, Exercise>, catego
             .mapValues { it.value.size }
             .entries.sortedByDescending { it.value }
     }
-    PunkCard(title = "SPLIT · 30 DAYS", trailing = { Text("${split.sumOf { it.value }} sets", style = T.tiny.copy(color = Punk.Muted)) }) {
+    PunkCard(title = "SPLIT · 30 DAYS", trailing = { Text(split.sumOf { it.value }.let { "$it ${if (it == 1) "set" else "sets"}" }, style = T.tiny.copy(color = Punk.Muted)) }) {
         if (split.isEmpty()) {
             EmptyLine("No sets logged in the last 30 days.")
         } else {
@@ -333,7 +333,7 @@ private fun VsExercisePanel(a: Exercise, b: Exercise, setsA: List<WorkoutSet>, s
 private fun VsPeriodPanel(ex: Exercise, sets: List<WorkoutSet>) {
     val u = LocalUnits.current
     val metrics = remember(ex.type, sets) { metricsFor(ex.type, sets) }
-    var metric by remember(ex.id) { mutableStateOf(metrics.first()) }
+    var metric by remember(ex.id, metrics) { mutableStateOf(metrics.first()) }
     var weeks by rememberSaveable { mutableIntStateOf(4) }
     val options = listOf(4, 8, 12, 26, 52)
 

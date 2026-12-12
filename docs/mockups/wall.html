@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JETS8 · the wall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Knewave&family=Rubik+Spray+Paint&family=Rubik+Wet+Paint&family=Saira+Stencil+One&family=Sedgwick+Ave+Display&family=Titan+One&display=swap">
+<style>
+@font-face { font-family: Dela; src: url("../../app/src/main/res/font/dela_gothic_one.ttf"); }
+@font-face { font-family: Dot; src: url("../../app/src/main/res/font/dotgothic16.ttf"); }
+@font-face { font-family: Mono; src: url("../../app/src/main/res/font/space_mono.ttf"); }
+@font-face { font-family: Mono; font-weight: 700; src: url("../../app/src/main/res/font/space_mono_bold.ttf"); }
+
+:root {
+  --paper: #F1E8D6; --screen: #F4ECDD; --card: #FBF6EC; --ink: #111; --muted: #5B5466; --navy: #26305E;
+  --red: #E10600; --yellow: #FFD400; --pink: #FF2A8A; --blue: #1F5BFF; --green: #1FA35B;
+  --led: #1E1B2E; --night: #16131F; --pop: cubic-bezier(.3, 1.6, .5, 1); --ease: cubic-bezier(.6, 0, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--night); color: var(--paper); font-family: Mono, monospace; padding: 40px 32px 72px; }
+.wrap { max-width: 1080px; margin: 0 auto; }
+header { display: flex; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
+h1 { font-family: Dela; font-size: 34px; line-height: 1; }
+h1 b { background: var(--paper); color: var(--night); padding: 0 8px; font-weight: 400; }
+header p, .note { color: #B4ABBE; font-size: 13px; line-height: 1.55; }
+header p { flex: 1; min-width: 280px; }
+h2 { font: 400 20px Dela; margin: 56px 0 6px; }
+h2 span { color: var(--yellow); margin-right: 8px; }
+.note { max-width: 760px; margin-bottom: 22px; }
+.row { display: flex; gap: 36px; flex-wrap: wrap; align-items: flex-start; }
+figure { display: flex; flex-direction: column; gap: 10px; }
+figcaption { width: 300px; font-size: 12.5px; color: #B4ABBE; line-height: 1.5; }
+figcaption strong { display: block; color: var(--paper); font: 400 16px Dela; margin-bottom: 2px; }
+button { font: 700 13px Mono; cursor: pointer; }
+.replay { background: var(--yellow); color: var(--ink); border: 2px solid var(--paper); padding: 10px 16px; box-shadow: 4px 4px 0 var(--red); }
+.credits { margin-top: 56px; font-size: 12px; color: #B4ABBE; }
+
+/* ---------- The wall: photos greyed and feathered together, then one gradient map recolours the lot ---------- */
+.wall { position: absolute; inset: 0; overflow: hidden; background: #8a8a8a; isolation: isolate; }
+.wall .ph { position: absolute; background: center / cover no-repeat; filter: grayscale(1) contrast(1.55) brightness(1.02);
+  -webkit-mask: radial-gradient(closest-side, #000 58%, transparent 100%); mask: radial-gradient(closest-side, #000 58%, transparent 100%); }
+.wall.grainy::after { content: ""; position: absolute; inset: 0; z-index: 5; mix-blend-mode: overlay; opacity: .55;
+  background: radial-gradient(rgba(0,0,0,.55) .8px, transparent 1.1px) 0 0 / 5px 5px, radial-gradient(rgba(255,255,255,.5) .8px, transparent 1.1px) 2px 3px / 7px 6px; }
+
+/* Colourway picker */
+.ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px; margin-bottom: 30px; }
+.way { position: relative; height: 190px; border: 3px solid #3A3450; padding: 0; background: none; overflow: hidden; text-align: left; }
+.way[aria-pressed="true"] { border-color: var(--yellow); box-shadow: 5px 5px 0 var(--red); }
+.way .chips { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; height: 12px; }
+.way .chips i { flex: 1; }
+.way span { position: absolute; left: 8px; bottom: 20px; z-index: 6; background: var(--ink); color: var(--paper); font: 700 11px Mono; letter-spacing: 2px; padding: 4px 8px; }
+
+.poster { position: relative; width: 420px; height: 620px; border: 4px solid var(--ink); box-shadow: 10px 12px 0 #000, 0 0 0 2px #3A3450; overflow: hidden; }
+.poster .stamp { position: absolute; left: 16px; bottom: 14px; z-index: 6; background: var(--ink); color: var(--paper); font: 700 11px Mono; letter-spacing: 3px; padding: 6px 12px; }
+
+/* ---------- Phone ---------- */
+.phone { position: relative; width: 300px; height: 620px; border-radius: 38px; border: 10px solid #000; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 2px #3A3450, 10px 12px 0 #000; isolation: isolate; }
+.phone::after { content: ""; position: absolute; top: 9px; left: 50%; width: 70px; height: 20px; margin-left: -35px; background: #000; border-radius: 12px; z-index: 50; }
+
+/* ---------- The wordmark: five stacked copies of the whole word, so every outline sits under every fill ---------- */
+.word { display: grid; transform: rotate(-7deg) skewX(-9deg); }
+.word .layer { grid-area: 1 / 1; display: flex; }
+.word .layer.off { transform: translate(4px, 6px); }
+.word span { font: var(--size, 62px)/1 var(--font, Dela); margin: 0 var(--gap, -4px); transform: translateY(var(--y)) rotate(var(--r)) scale(var(--s, 1)); }
+.word.anim span { opacity: 0; animation: slam .5s var(--pop) var(--d) forwards; }
+.word .white span { color: var(--halo, #fff); -webkit-text-stroke: 16px var(--halo, #fff); }
+.word .pink span { color: var(--edge, var(--pink)); -webkit-text-stroke: 6px var(--line, var(--ink)); paint-order: stroke fill; }
+.word .ink span { color: var(--line, var(--ink)); -webkit-text-stroke: 6px var(--line, var(--ink)); }
+.word .fill span { color: var(--fill, var(--yellow)); }
+/* Font pairings */
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px; }
+.pair { position: relative; height: 180px; border: 3px solid #3A3450; padding: 0; background: none; overflow: hidden; display: grid; place-items: center; }
+.pair[aria-pressed="true"] { border-color: var(--yellow); box-shadow: 5px 5px 0 var(--red); }
+.pair .word { position: relative; z-index: 2; }
+.pair .lbl { position: absolute; left: 8px; bottom: 8px; z-index: 3; background: var(--ink); color: var(--paper); font: 700 11px Mono; letter-spacing: 1px; padding: 4px 8px; text-align: left; }
+.pair .lbl b { color: var(--yellow); font-weight: 700; margin-right: 6px; }
+.pairfig figcaption { width: auto; }
+@keyframes slam {
+  0% { opacity: 0; transform: translateY(-160px) rotate(calc(var(--r) * -3)) scale(1.7); }
+  55% { opacity: 1; transform: translateY(calc(var(--y) + 10px)) rotate(var(--r)) scale(calc(var(--s, 1) * .9)); }
+  100% { opacity: 1; transform: translateY(var(--y)) rotate(var(--r)) scale(var(--s, 1)); }
+}
+/* The previous build, for comparison: each letter carried its own outline, so the next letter's outline covered it. */
+.old { display: flex; transform: rotate(-7deg) skewX(-9deg); }
+.old span { position: relative; z-index: 0; font: 62px/1 Dela; color: var(--yellow); paint-order: stroke fill; -webkit-text-stroke: 6px var(--ink); margin: 0 -2px; transform: translateY(var(--y)) rotate(var(--r)) scale(var(--s, 1)); }
+.old span::before { content: attr(data-l); position: absolute; inset: 0; z-index: -1; color: var(--pink); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; transform: translate(4px, 6px); }
+.old span::after { content: attr(data-l); position: absolute; inset: 0; z-index: -2; color: var(--ink); -webkit-text-stroke: 16px #fff; transform: translate(4px, 6px); }
+.compare { position: relative; width: 340px; height: 200px; border: 3px solid #3A3450; overflow: hidden; display: grid; place-items: center; }
+.compare .wall { z-index: 0; }
+.compare > div:not(.wall) { position: relative; z-index: 2; }
+.compare .tag { position: absolute; left: 10px; top: 10px; z-index: 3; background: var(--ink); color: var(--paper); font: 700 11px Mono; letter-spacing: 2px; padding: 4px 8px; }
+
+/* ---------- Splash ---------- */
+.splash .wall .ph { opacity: 0; animation: in .5s var(--ease) var(--d) forwards; }
+.splash.paused * { animation-play-state: paused !important; }
+@keyframes in { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: scale(1); } }
+.splash .center { position: absolute; inset: 0; display: grid; place-items: center; z-index: 10; }
+.splash .center .word { margin-top: -40px; }
+.splash .sticker { position: absolute; top: 61%; left: 50%; z-index: 11; transform: translateX(-50%) rotate(4deg) scale(0); background: #fff; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+  font: 700 13px Mono; letter-spacing: 3px; padding: 6px 12px; color: var(--ink); animation: stick .4s var(--pop) 1.75s forwards; white-space: nowrap; }
+.splash .sticker i { font-style: normal; color: var(--red); }
+@keyframes stick { to { transform: translateX(-50%) rotate(4deg) scale(1); } }
+
+/* ---------- Mode switch ---------- */
+.modes { display: inline-flex; border: 2px solid var(--paper); margin-bottom: 24px; }
+.modes button { background: none; color: var(--paper); border: 0; padding: 8px 18px; letter-spacing: 2px; }
+.modes button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
+.texgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 44px 36px; }
+
+/* ---------- The Log, as it looks in the app ---------- */
+.app { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--ink); background: var(--screen); }
+.app.night { --paper: #16131F; --screen: #110F18; --card: #1F1B2C; --ink: #F1E8D6; --muted: #B4ABBE; --navy: #3A2F55; --red: #FF5A4F; }
+.app .layerbox { position: absolute; inset: 0; }
+.app .page { position: absolute; inset: 0; }
+.app .head { position: relative; flex-shrink: 0; padding: 38px 14px 10px; overflow: hidden; background: var(--paper); }
+.app .head > .top, .app .head > .nav { position: relative; z-index: 6; }
+.app .top { display: flex; justify-content: space-between; align-items: center; }
+.app .logo { background: var(--ink); color: var(--screen); font: 15px Dela; padding: 0 6px; }
+.app .sec { font: 15px Dela; }
+.app .nav { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.app .nav i { font-style: normal; font: 22px Dela; }
+.app .date { text-align: center; }
+.app .date b { display: block; font: 400 30px/1 Dela; letter-spacing: -.5px; }
+.app .date small { font: 700 11px Mono; letter-spacing: 3px; color: var(--red); }
+.app .rule { flex-shrink: 0; height: 3px; background: #E10600; position: relative; z-index: 6; }
+.app .body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; z-index: 6; }
+.app .title { display: flex; align-items: center; gap: 8px; font: 19px Dela; white-space: nowrap; }
+.app .title .pen { width: 26px; height: 26px; background: var(--yellow); border: 2px solid #111; box-shadow: 2px 2px 0 #111; }
+.app .led { background: var(--led); color: var(--yellow); font: 17px Dot; display: flex; justify-content: space-around; padding: 3px 0; }
+.app .card { background: var(--card); border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--navy); display: flex; }
+.app .card .spine { width: 6px; background: var(--c); border-right: 2px solid var(--ink); }
+.app .card .in { flex: 1; padding: 9px 10px; }
+.app .card .name { display: flex; justify-content: space-between; font: 15px Dela; }
+.app .card .name em { font: 12px Mono; font-style: normal; color: var(--muted); }
+.app .card .cat { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.app .card .set { display: flex; justify-content: space-between; font: 700 14px Mono; border-top: 1px solid rgba(128,120,110,.3); padding: 5px 0; }
+.app .card .set span:first-child { color: var(--muted); font-weight: 400; width: 18px; }
+.app .card .set b { flex: 1; }
+.app .card .set i { font-style: normal; font-weight: 400; color: var(--muted); font-size: 11px; }
+.app .actions { display: flex; gap: 8px; margin-top: auto; padding-bottom: 10px; }
+.app .actions .add { flex: 1; background: #E10600; color: #fff; font: 13px Dela; white-space: nowrap; border: 2.5px solid #111; box-shadow: 3px 3px 0 var(--navy); padding: 10px 0; text-align: center; }
+.app .actions .sq { width: 54px; background: var(--card); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--navy); font: 700 9.5px Mono; display: grid; place-items: center; }
+.app .tabs { position: relative; z-index: 6; flex-shrink: 0; display: flex; justify-content: space-around; padding: 8px 0 22px; border-top: 2px solid var(--ink); background: var(--screen); font: 11px Dela; color: var(--muted); }
+.app .tabs .on { color: var(--ink); }
+.app .tabs .on::before { content: ""; display: block; width: 34px; height: 16px; margin: 0 auto 3px; background: var(--yellow); border: 2px solid #111; }
+.app .tabs span:not(.on)::before { content: ""; display: block; width: 16px; height: 16px; margin: 0 auto 3px; border: 2px solid var(--muted); border-radius: 3px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="maps"></defs></svg>
+
+<div class="wrap">
+<header>
+  <h1><b>JETS8</b> the wall</h1>
+  <p>Eight graffiti photos merged into one wall: each is greyed, feathered into the next, and a single gradient map repaints it in one set of inks. Pick a colourway below, see the rebuilt wordmark, then see the wall worked into every background the app already has.</p>
+  <button class="replay" type="button">REPLAY SPLASH</button>
+</header>
+
+<h2><span>1</span>Colourways</h2>
+<p class="note">Each one maps the wall's darks, mids and lights to three to five of the app's own inks. Fewer, further-apart colours keep it from going muddy where photos overlap. Tap one to apply it to the poster, the splash and the STREET background.</p>
+<div class="ways" id="ways"></div>
+<div class="row">
+  <figure><div class="poster"><div class="wall grainy" data-map="cw"></div><span class="stamp" id="stamp">JETS8 · WALL</span></div></figure>
+  <figure>
+    <div class="phone splash paused"><div class="wall grainy" data-map="cw" data-anim></div>
+      <div class="center"><div class="word anim" data-word></div></div>
+      <div class="sticker">GYM LOG <i>★</i> DAY 42</div>
+    </div>
+    <figcaption><strong>Splash</strong>The wall builds up piece by piece, then the wordmark slams on. Tap Replay to see it again.</figcaption>
+  </figure>
+</div>
+
+<h2><span>2</span>One outline for the whole word</h2>
+<p class="note">The wordmark is now five stacked copies of the whole word: white outline, pink 3D edge, black outline, then the yellow fill on top. Every letter's outline sits under every letter's colour, so where letters overlap they merge into one shape with one continuous white edge, like a painted piece.</p>
+<div class="row">
+  <figure><div class="compare"><div class="wall" data-map="cw"></div><span class="tag">BEFORE</span><div class="old">
+    <span data-l="J" style="--r:-9deg;--y:6px">J</span><span data-l="E" style="--r:6deg;--y:-8px;--s:.9">E</span><span data-l="T" style="--r:-4deg;--y:4px">T</span><span data-l="S" style="--r:8deg;--y:-6px;--s:.92">S</span><span data-l="8" style="--r:-6deg;--y:2px;--s:1.22">8</span>
+  </div></div></figure>
+  <figure><div class="compare"><div class="wall" data-map="cw"></div><span class="tag">AFTER</span><div class="word" data-word></div></div></figure>
+</div>
+
+<h2><span>3</span>Lettering for each colourway</h2>
+<p class="note">A display face picked to suit each wall, with the wordmark's fill, 3D edge, outline and halo retuned so it stays readable on that colourway. All are free Google Fonts. Tap one to put it on the splash above. The current Dela Gothic stays as the fallback.</p>
+<div class="pairs" id="pairs"></div>
+
+<h2><span>4</span>The wall inside every background</h2>
+<p class="note">No new option: each of the 11 existing backgrounds keeps its own pattern exactly as the app draws it, and the wall is laid into it in that background's own colours. Washi gets a warm fibre tone, Riso and Yagasuri red and indigo, Kikkō red, the yellow patterns a gold tint, Toner, Sumi and Halftone grey. It's strongest in the header band and only a ghost behind the page. STREET, the street-art background, takes the full colourway.</p>
+<div class="modes"><button type="button" data-mode="day" aria-pressed="true">DAY</button><button type="button" data-mode="night" aria-pressed="false">NIGHT</button></div>
+<div class="texgrid" id="texgrid"></div>
+
+<p class="credits">Photos from Unsplash by Jason Dent, BP Miller (2), Char Beck, Sergi Viladesau, Markus Spiske, Viktor Forgacs and Max van den Oetelaar.</p>
+</div>
+
+<template id="log">
+  <div class="page"><div class="layerbox tex"></div><div class="layerbox wallbox"><div class="wall"></div></div></div>
+  <div class="head"><div class="layerbox tex"></div><div class="layerbox wallbox"><div class="wall"></div></div>
+    <div class="top"><span class="logo">JETS8</span><span class="sec">LOG</span></div>
+    <div class="nav"><i>‹</i><div class="date"><b>SAT 12 DEC</b><small>TODAY</small></div><i style="opacity:.3">›</i></div>
+  </div>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="title">SHOULDER DAY <span class="pen"></span></div>
+    <div class="led"><span>3 EX</span><span>8 SETS</span><span>1063 KG</span></div>
+    <div class="card" style="--c:var(--green)"><div class="spine"></div><div class="in">
+      <div class="name">BARBELL CURL <em>2 sets</em></div><div class="cat">biceps</div>
+      <div class="set"><span>1</span><b>33.75 <i>kg</i></b><span>× 9</span></div>
+      <div class="set"><span>2</span><b>30 <i>kg</i></b><span>× 9</span></div>
+    </div></div>
+    <div class="card" style="--c:var(--yellow)"><div class="spine"></div><div class="in">
+      <div class="name">ARNOLD PRESS <em>5 sets</em></div><div class="cat">shoulders</div>
+      <div class="set"><span>1</span><b>10 <i>kg</i></b><span>× 8</span></div>
+    </div></div>
+    <div class="actions"><div class="add">+ ADD EXERCISE</div><div class="sq">ROUTINE</div><div class="sq">COPY</div></div>
+  </div>
+  <div class="tabs"><span class="on">LOG</span><span>CAL</span><span>STATS</span><span>BODY</span><span>SYS</span></div>
+</template>
+
+<script>
+// ---------- Colour helpers ----------
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return "#" + A.map((v, i) => Math.round((v + (B[i] - v) * t) * 255).toString(16).padStart(2, "0")).join(""); };
+const rgba = (h, a) => `rgba(${hex(h).map(v => Math.round(v * 255)).join(",")},${a})`;
+const NS = "http://www.w3.org/2000/svg";
+// A gradient map: grey in, the given colours (dark to light) out.
+function setMap(id, stops) {
+  let f = document.getElementById(id);
+  if (!f) {
+    f = document.createElementNS(NS, "filter"); f.id = id; f.setAttribute("color-interpolation-filters", "sRGB");
+    f.innerHTML = '<feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer>';
+    document.getElementById("maps").appendChild(f);
+  }
+  const ch = stops.map(hex);
+  ["R", "G", "B"].forEach((c, i) => f.querySelector("feFunc" + c).setAttribute("tableValues", ch.map(v => v[i].toFixed(3)).join(" ")));
+}
+
+// ---------- Colourways (dark to light) ----------
+const WAYS = [
+  ["COBALT", ["#0B1240", "#1F5BFF", "#9DB6FF", "#F4ECDD"]],
+  ["RISO", ["#26305E", "#E10600", "#F6C8C0", "#F7F1E6"]],
+  ["HAZARD", ["#111111", "#26305E", "#FFD400", "#FBF6EC"]],
+  ["HEAT", ["#16131F", "#E10600", "#FF7A00", "#FFD400", "#FFF6D6"]],
+  ["BUBBLEGUM", ["#26305E", "#FF2A8A", "#FFC2DD", "#FBF6EC"]],
+  ["TOXIC", ["#16131F", "#157A43", "#1FA35B", "#FFD400", "#FBF6EC"]],
+  ["MIDNIGHT (OLD)", ["#16131F", "#26305E", "#1F5BFF", "#FF2A8A", "#FFD400", "#F1E8D6"]],
+];
+
+// Lettering for each colourway: [font, size, gap, fill, edge, outline, halo, why].
+const FONTS = [
+  ["Bungee", "50px", "-1px", "#FFD400", "#FF2A8A", "#111111", "#FFFFFF", "blocky signage letters, solid against the busy blue"],
+  ["Rubik Spray Paint", "52px", "-2px", "#F7F1E6", "#E10600", "#26305E", "#F7F1E6", "spray-textured edges that match the two-ink print"],
+  ["Saira Stencil One", "54px", "0px", "#FFD400", "#111111", "#111111", "#FBF6EC", "stencil cuts, like the hazard tape"],
+  ["Knewave", "50px", "3px", "#FFF6D6", "#E10600", "#16131F", "#16131F", "fast brush strokes; dark halo so it holds on orange"],
+  ["Titan One", "54px", "-3px", "#FFD400", "#26305E", "#26305E", "#FFFFFF", "round bubble letters for the soft pinks"],
+  ["Rubik Wet Paint", "52px", "-2px", "#FFD400", "#FF2A8A", "#111111", "#FFFFFF", "dripping paint, made for the acid green"],
+  ["Sedgwick Ave Display", "66px", "0px", "#FFD400", "#FF2A8A", "#111111", "#FFFFFF", "a real graffiti handstyle"],
+];
+const styleWord = (el, f) => ["--font", "--size", "--gap", "--fill", "--edge", "--line", "--halo"].forEach((k, j) => el.style.setProperty(k, j ? f[j] : `"${f[0]}"`));
+
+// ---------- The wall ----------
+const U = "https://images.unsplash.com/photo-", Q = "?ixlib=rb-4.1.0&fm=jpg&q=70&w=700&fit=max";
+// Photo, where it sits (left, top, width, height as % of the wall) and how it mixes into what's under it.
+const PIECES = [
+  ["1565476599063-a9b93037c7f0", -20, -12, 90, 52, "normal"], ["1604716053460-3f66248bf8de", 35, -8, 90, 50, "lighten"],
+  ["1506021180614-27b3f7489640", -30, 22, 85, 46, "darken"], ["1494026222377-872a605b54ba", 40, 26, 85, 44, "lighten"],
+  ["1603556710145-b672ddfb6090", -15, 48, 80, 46, "darken"], ["1596517335913-66b7be20c921", 30, 52, 95, 44, "lighten"],
+  ["1582144503536-8b7465bc07b3", -25, 72, 95, 42, "darken"], ["1611063158871-7dd3ed4a2ac8", 38, 74, 85, 40, "lighten"],
+];
+function buildWall(el, map, anim) {
+  el.style.filter = `url(#${map})`;
+  el.textContent = "";
+  PIECES.forEach(([id, x, y, w, h, blend], i) => {
+    const p = document.createElement("div");
+    p.className = "ph";
+    Object.assign(p.style, { left: x + "%", top: y + "%", width: w + "%", height: h + "%", backgroundImage: `url('${U}${id}${Q}')`, mixBlendMode: blend });
+    if (anim) p.style.setProperty("--d", (0.05 + i * 0.09).toFixed(2) + "s");
+    el.appendChild(p);
+  });
+}
+
+// ---------- The wordmark ----------
+const LETTERS = [["J", -9, 6, 1], ["E", 6, -8, .9], ["T", -4, 4, 1], ["S", 8, -6, .92], ["8", -6, 2, 1.22]];
+// Bottom to top. "off" layers sit at the 3D offset; the white outline is drawn at both positions so it wraps the edge too.
+const LAYERS = ["white off", "white", "pink off", "ink", "fill"];
+function buildWord(el) {
+  LAYERS.forEach(cls => {
+    const layer = document.createElement("div");
+    layer.className = "layer " + cls;
+    if (cls !== "fill") layer.setAttribute("aria-hidden", "true");
+    LETTERS.forEach(([ch, r, y, s], i) => {
+      const sp = document.createElement("span");
+      sp.textContent = ch;
+      sp.style.cssText = `--r:${r}deg;--y:${y}px;--s:${s};--d:${(0.95 + i * 0.1 + (i === 4 ? 0.05 : 0)).toFixed(2)}s`;
+      layer.appendChild(sp);
+    });
+    el.appendChild(layer);
+  });
+}
+document.querySelectorAll("[data-word]").forEach(buildWord);
+
+// ---------- Texture tiles, drawn the way Textures.kt draws them ----------
+const svgUrl = s => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+const tile = (w, h, body) => ({ img: svgUrl(`<svg xmlns="${NS}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`), size: `${w}px ${h}px` });
+const ring = (x, y, r, c, a, sw = 1) => `<circle cx="${x}" cy="${y}" r="${Math.max(r, 0)}" fill="none" stroke="${c}" stroke-opacity="${a}" stroke-width="${sw}"/>`;
+function seigaiha(r, c, a, fill, off = 0) {
+  const w = 2 * r, h = r; let b = "";
+  for (let row = -2; row <= 3; row++) for (let col = -1; col <= 2; col++) {
+    const x = col * w + (row % 2 !== 0 ? w / 2 : 0) + off, y = row * h / 2 + off;
+    if (fill) b += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+    for (const k of [1, .75, .5, .25]) b += ring(x, y, r * k - .5, c, a);
+  }
+  return tile(w, h, b);
+}
+function asanoha(side, c, a) {
+  const th = side * Math.sqrt(3) / 2, w = side, h = 2 * th; let b = "";
+  const L = (x1, y1, x2, y2) => b += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-opacity="${a}" stroke-width=".8"/>`;
+  for (let r = -1; r <= 2; r++) for (let i = -2; i <= 2; i++) {
+    const x = i * side + (r % 2 !== 0 ? side / 2 : 0), y = r * th;
+    for (const t of [[x, y + th, x + side, y + th, x + side / 2, y], [x + side / 2, y, x + 1.5 * side, y, x + side, y + th]]) {
+      const cx = (t[0] + t[2] + t[4]) / 3, cy = (t[1] + t[3] + t[5]) / 3;
+      L(t[0], t[1], t[2], t[3]); L(t[2], t[3], t[4], t[5]); L(t[4], t[5], t[0], t[1]);
+      for (let k = 0; k < 3; k++) L(t[2 * k], t[2 * k + 1], cx, cy);
+    }
+  }
+  return tile(w, h, b);
+}
+function kikko(r, c, a) {
+  const hh = Math.sqrt(3) * r; let b = "";
+  const hexp = (cx, cy, rr, sw) => b += `<polygon points="${[0, 1, 2, 3, 4, 5].map(k => `${cx + rr * Math.cos(Math.PI / 3 * k)},${cy + rr * Math.sin(Math.PI / 3 * k)}`).join(" ")}" fill="none" stroke="${c}" stroke-opacity="${a}" stroke-width="${sw}"/>`;
+  for (let i = -1; i <= 3; i++) for (let j = -1; j <= 2; j++) {
+    const cx = i * 1.5 * r, cy = j * hh + (i % 2 !== 0 ? hh / 2 : 0);
+    hexp(cx, cy, r, 1); hexp(cx, cy, r * .72, .7);
+  }
+  return tile(3 * r, hh, b);
+}
+const shippo = (r, c, a) => tile(2 * r, 2 * r, [[0, 0], [2 * r, 0], [0, 2 * r], [2 * r, 2 * r], [r, r]].map(([x, y]) => ring(x, y, r, c, a)).join(""));
+function yagasuri(cl, c, a) {
+  const f = (x, y) => `<path d="M${x},${y} L${x + cl / 2},${y + cl / 2} L${x + cl},${y} L${x + cl},${y + cl} L${x + cl / 2},${y + 1.5 * cl} L${x},${y + cl}Z" fill="${c}" fill-opacity="${a}"/>`;
+  return tile(2 * cl, 2 * cl, f(0, -cl) + f(0, cl) + f(cl, 0) + f(cl, -2 * cl) + f(cl, 2 * cl));
+}
+// Noise tiles: fibres stretched sideways, soft ink clouds, hard toner specks.
+const noise = (size, freq, oct, seed, c, alphaRow, extra = "") => {
+  const [R, G, B] = hex(c);
+  return tile(size, size, `<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${oct}" seed="${seed}" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 ${R} 0 0 0 0 ${G} 0 0 0 0 ${B} ${alphaRow}"/>${extra}</filter><rect width="100%" height="100%" filter="url(#n)"/>`);
+};
+const fibre = (c, k) => noise(320, "0.004 0.09", 2, 7, c, `${4.5 * k} 0 0 0 ${-2.5 * k}`);
+const sumi = (c, k) => noise(400, "0.007", 3, 4, c, `${3 * k} 0 0 0 ${-1.35 * k}`);
+const specks = c => noise(240, "0.45", 2, 9, c, "1 0 0 0 0", '<feComponentTransfer><feFuncA type="discrete" tableValues="0 0 0 0 0 0 0 0 0 0 0 0.45"/></feComponentTransfer>');
+const grain = (c, k = 1) => ({ img: `radial-gradient(${rgba(c, .07 * k)} .7px, transparent 1px)`, size: "5px 5px" });
+const dots = (c, a, sp, rad) => ({ img: `radial-gradient(${rgba(c, a)} ${rad}px, transparent ${rad + .5}px)`, size: `${sp}px ${sp}px` });
+const tint = (c, a) => ({ img: `linear-gradient(${rgba(c, a)}, ${rgba(c, a)})`, size: "auto" });
+
+// Each background: its header and page layers (bottom first), and the inks the wall is tinted with.
+const TEX = {
+  WASHI:    { head: c => [fibre(c.ink, .7), grain(c.ink)], page: c => [fibre(c.ink, .6), grain(c.ink, .8)], tone: c => [c.fibre] },
+  SEIGAIHA: { head: c => [seigaiha(14, c.hi, .45, c.paper), grain(c.ink)], page: c => [seigaiha(20, c.ink, .05), grain(c.ink)], tone: c => [c.gold] },
+  RISO:     { head: c => [seigaiha(14, c.indigo, .14, c.paper), seigaiha(14, c.red, .18, null, 2), grain(c.ink, 1.3)], page: c => [seigaiha(20, c.indigo, .05), seigaiha(20, c.red, .06, null, 2), grain(c.ink, 1.2)], tone: c => [c.indigo, c.red] },
+  ASANOHA:  { head: c => [asanoha(26, c.hi, .3), grain(c.ink, .7)], page: c => [asanoha(36, c.ink, .07), grain(c.ink, .7)], tone: c => [c.gold] },
+  "KIKKŌ":  { head: c => [kikko(11, c.red, .22), grain(c.ink, .7)], page: c => [kikko(16, c.ink, .06), grain(c.ink, .7)], tone: c => [c.red] },
+  "SHIPPŌ": { head: c => [shippo(10, c.hi, .3), grain(c.ink, .7)], page: c => [shippo(14, c.ink, .06), grain(c.ink, .7)], tone: c => [c.gold] },
+  YAGASURI: { head: c => [tint(c.indigo, .10), yagasuri(14, c.red, .18), grain(c.ink)], page: c => [grain(c.ink, .9)], tone: c => [c.indigo, c.red] },
+  TONER:    { head: c => [specks(c.ink), grain(c.ink)], page: c => [specks(c.ink), grain(c.ink)], tone: c => [c.grey] },
+  SUMI:     { head: c => [sumi(c.ink, .35), grain(c.ink)], page: c => [sumi(c.ink, .3), grain(c.ink, .8)], tone: c => [c.grey] },
+  HALFTONE: { head: c => [dots(c.ink, .4, 6, 1.3)], page: c => [grain(c.ink, .9)], tone: c => [c.grey] },
+  STREET:   { head: c => [dots(c.ink, .10, 6, 1)], page: c => [dots(c.ink, .10, 6, 1)], street: true },
+};
+const INKS = {
+  day:   { ink: "#111111", paper: "#F1E8D6", red: "#E10600", hi: "#FFD400", indigo: "#26305E", fibre: "#8C7A5A", gold: "#C9A400", grey: "#4A4550" },
+  night: { ink: "#F1E8D6", paper: "#16131F", red: "#FF5A4F", hi: "#FFD400", indigo: "#6E7BD6", fibre: "#B9A88A", gold: "#FFD400", grey: "#CFC6D8" },
+};
+const bg = layers => { const top = [...layers].reverse(); return { backgroundImage: top.map(l => l.img).join(","), backgroundSize: top.map(l => l.size).join(",") }; };
+
+// The wall's tint for one background. Day multiplies (white leaves the paper alone); night screens (black leaves it alone).
+function tintStops(tones, s, night) {
+  const base = night ? "#000000" : "#ffffff";
+  const ts = tones.length > 1 ? [mix(base, tones[0], s), mix(base, tones[1], s * .9)] : [mix(base, tones[0], s)];
+  return night ? [base, ...ts.reverse()] : [...ts, base];
+}
+
+let mode = "day";
+function renderTextures() {
+  const grid = document.getElementById("texgrid");
+  grid.textContent = "";
+  const night = mode === "night", c = INKS[mode];
+  Object.entries(TEX).forEach(([name, t], n) => {
+    const fig = document.createElement("figure");
+    fig.innerHTML = `<div class="phone"><div class="app ${mode}"></div></div><figcaption><strong>${name}</strong></figcaption>`;
+    const app = fig.querySelector(".app");
+    app.appendChild(document.getElementById("log").content.cloneNode(true));
+    const [pageTex, headTex] = app.querySelectorAll(".tex");
+    Object.assign(pageTex.style, bg(t.page(c)));
+    Object.assign(headTex.style, bg(t.head(c)));
+    const [pageWall, headWall] = app.querySelectorAll(".wallbox");
+    const cap = fig.querySelector("figcaption");
+    if (t.street) {
+      // The street-art background takes the colourway itself: bold in the header, faint behind the page; dots print over it.
+      buildWall(headWall.firstElementChild, "cw"); headWall.style.opacity = .6;
+      buildWall(pageWall.firstElementChild, "cw"); pageWall.style.opacity = .15;
+      headTex.style.zIndex = pageTex.style.zIndex = 2;
+      cap.insertAdjacentHTML("beforeend", "Takes the full colourway: bold in the header, faint behind the page, with the halftone dots printed over it.");
+    } else {
+      const tones = t.tone(c);
+      setMap(`h-${n}-${mode}`, tintStops(tones, night ? .3 : (tones.includes(c.red) ? .4 : .55), night));
+      setMap(`p-${n}-${mode}`, tintStops(tones, night ? .09 : .2, night));
+      buildWall(headWall.firstElementChild, `h-${n}-${mode}`);
+      buildWall(pageWall.firstElementChild, `p-${n}-${mode}`);
+      headWall.style.mixBlendMode = pageWall.style.mixBlendMode = night ? "screen" : "multiply";
+      cap.insertAdjacentHTML("beforeend", `Pattern unchanged; the wall is tinted ${tones.length > 1 ? "in its two inks" : "in its own ink"}, stronger in the header than on the page.`);
+    }
+    grid.appendChild(fig);
+  });
+}
+
+// ---------- Wiring ----------
+function applyWay(i) {
+  setMap("cw", WAYS[i][1]);
+  styleWord(document.querySelector(".splash .word"), FONTS[i]);
+  document.querySelectorAll(".pair").forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  document.querySelectorAll(".way").forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  document.getElementById("stamp").textContent = "JETS8 · WALL · " + WAYS[i][0];
+}
+const waysEl = document.getElementById("ways");
+WAYS.forEach(([name, stops], i) => {
+  setMap("w" + i, stops);
+  const b = document.createElement("button");
+  b.className = "way"; b.type = "button";
+  b.innerHTML = `<div class="wall" data-map="w${i}"></div><span>${name}</span><div class="chips">${stops.map(s => `<i style="background:${s}"></i>`).join("")}</div>`;
+  b.addEventListener("click", () => applyWay(i));
+  waysEl.appendChild(b);
+});
+const pairsEl = document.getElementById("pairs");
+WAYS.forEach(([name], i) => {
+  const fig = document.createElement("figure"); fig.className = "pairfig";
+  const b = document.createElement("button");
+  b.className = "pair"; b.type = "button";
+  b.innerHTML = `<div class="wall" data-map="w${i}"></div><div class="word"></div><span class="lbl"><b>${name}</b>${FONTS[i][0]}</span>`;
+  buildWord(b.querySelector(".word")); styleWord(b.querySelector(".word"), FONTS[i]);
+  b.addEventListener("click", () => applyWay(i));
+  fig.append(b);
+  fig.insertAdjacentHTML("beforeend", `<figcaption>${FONTS[i][7][0].toUpperCase() + FONTS[i][7].slice(1)}.</figcaption>`);
+  pairsEl.appendChild(fig);
+});
+applyWay(0);
+document.querySelectorAll(".wall[data-map]").forEach(w => buildWall(w, w.dataset.map, w.hasAttribute("data-anim")));
+renderTextures();
+document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".modes button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  renderTextures();
+}));
+
+let current = document.querySelector(".splash");
+document.querySelector(".replay").addEventListener("click", () => {
+  const fresh = current.cloneNode(true);
+  current.replaceWith(fresh); current = fresh;
+  fresh.classList.remove("paused");
+});
+document.fonts.ready.then(() => current.classList.remove("paused"));
+</script>
+</body>
+</html>

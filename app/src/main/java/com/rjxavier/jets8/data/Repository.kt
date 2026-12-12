@@ -32,6 +32,10 @@ class Repository(private val db: AppDatabase) {
     fun setsOnDay(day: Long): Flow<List<WorkoutSet>> = dao.setsOnDay(day)
     fun setsForExercise(id: Long): Flow<List<WorkoutSet>> = dao.setsForExercise(id)
     fun workoutDay(day: Long): Flow<WorkoutDay?> = dao.workoutDay(day)
+    /** Exercises on [day] joined to the one before them as a superset. */
+    fun supersetLinks(day: Long): Flow<Set<Long>> = dao.supersetLinks(day).map { l -> l.mapTo(HashSet()) { it.exerciseId } }
+    suspend fun setSuperset(day: Long, exerciseId: Long, on: Boolean) =
+        if (on) dao.insertSupersetLink(SupersetLink(day, exerciseId)) else dao.deleteSupersetLink(day, exerciseId)
     fun setsSince(day: Long): Flow<List<WorkoutSet>> = dao.setsSince(day)
     fun historyOfExercisesOn(day: Long): Flow<List<WorkoutSet>> = dao.historyOfExercisesOn(day)
     fun plannedOn(day: Long): Flow<List<RoutineItem>> = dao.plannedOn(day)
@@ -180,16 +184,27 @@ class Repository(private val db: AppDatabase) {
         dao.deleteAllSets()
         dao.deleteAllBody()
         dao.deleteAllWorkoutDays()
+        dao.deleteAllSupersetLinks()
     }
 
     suspend fun exportWorkouts(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportWorkouts(ctx, uri) }
     suspend fun exportBody(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportBody(ctx, uri) }
     suspend fun exportRoutines(ctx: Context, uri: Uri): Int = withContext(Dispatchers.IO) { csv.exportRoutines(ctx, uri) }
-    suspend fun importCsv(ctx: Context, uri: Uri): String {
-        val text = withContext(Dispatchers.IO) {
-            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    /** Reads a CSV the user picked, refusing anything over [Csv.MAX_FILE_CHARS] rather than filling memory. */
+    suspend fun readCsv(ctx: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { r ->
+            val out = StringBuilder()
+            val buf = CharArray(64 * 1024)
+            while (true) {
+                val k = r.read(buf)
+                if (k < 0) break
+                out.append(buf, 0, k)
+                if (out.length > Csv.MAX_FILE_CHARS) error("File too large")
+            }
+            out.toString()
         } ?: error("Cannot read file")
-        // All-or-nothing: a bad row halfway through rolls back the categories, exercises and sets added before it.
-        return db.withTransaction { csv.import(text) }
     }
+
+    /** All-or-nothing: a bad row halfway through rolls back the categories, exercises and sets added before it. */
+    suspend fun importCsv(text: String): String = db.withTransaction { csv.import(text) }
 }

@@ -2,8 +2,10 @@ package com.rjxavier.jets8.domain
 
 import com.rjxavier.jets8.data.ExerciseType
 import com.rjxavier.jets8.data.WorkoutSet
+import com.rjxavier.jets8.data.working
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StatsTest {
@@ -29,7 +31,8 @@ class StatsTest {
     }
 
     @Test fun bmiAndBands() {
-        assertEquals(24.74, bmi(78.4, 178.0)!!, 0.01)
+        assertEquals(24.74, classicBmi(78.4, 178.0)!!, 0.01)
+        assertEquals(24.11, bmi(78.4, 178.0)!!, 0.01)
         assertNull(bmi(78.4, 0.0))
         assertEquals("UNDERWEIGHT", bmiCategory(18.4))
         assertEquals("HEALTHY", bmiCategory(18.5))
@@ -50,12 +53,56 @@ class StatsTest {
         assertNull(bestOf(emptyList(), Metric.VOLUME))
     }
 
-    @Test fun repMaxesTakeHeaviestWithAtLeastNReps() {
+    @Test fun repMaxesMeasureDoneCountsAndEstimateTheRest() {
         val maxes = repMaxes(listOf(set(1, 1, 100.0, 3), set(2, 1, 80.0, 8)))
-        assertEquals(100.0, maxes[0].second!!.weightKg, 1e-9) // 1RM
-        assertEquals(100.0, maxes[2].second!!.weightKg, 1e-9) // 3RM
-        assertEquals(80.0, maxes[3].second!!.weightKg, 1e-9) // 4RM
-        assertNull(maxes[8].second) // 9RM
+        assertEquals(8, maxes.size) // 1RM..8RM, the most reps done
+        assertEquals(RepMax(3, 100.0, false), maxes[2])
+        assertEquals(RepMax(8, 80.0, false), maxes[7])
+        assertEquals(110.0, maxes[0].weightKg, 1e-9) // 1RM estimated from 100 × 3
+        assertEquals(true, maxes[0].estimated)
+        assertEquals(100.0 * 1.1 / (1 + 4 / 30.0), maxes[3].weightKg, 1e-9) // 4RM estimated
+        // Five reps only: the 1RM is an estimate above the weight lifted, not the weight itself.
+        val fives = repMaxes(listOf(set(3, 1, 141.25, 5)))
+        assertEquals(true, fives[0].estimated)
+        assertEquals(141.25 * (1 + 5 / 30.0), fives[0].weightKg, 1e-9)
+        assertEquals(RepMax(5, 141.25, false), fives[4])
+        assertEquals(emptyList<RepMax>(), repMaxes(emptyList()))
+    }
+
+    @Test fun e1rmGainsCompareFirstSessionWithBest() {
+        val g = e1rmGains(listOf(set(1, 1, 100.0, 1), set(2, 1, 90.0, 1), set(3, 5, 110.0, 1), set(4, 6, 105.0, 1)))
+        assertEquals(1, g.size)
+        assertEquals(100.0, g[0].fromKg, 1e-9)
+        assertEquals(110.0, g[0].toKg, 1e-9)
+        assertEquals(0.1, g[0].ratio, 1e-9)
+        assertEquals(emptyList<LiftGain>(), e1rmGains(listOf(set(5, 1, 100.0, 5)))) // one session: no gain yet
+    }
+
+    @Test fun weightOnTakesLastWeighInBeforeTheDay() {
+        val w = listOf(10L to 80.0, 20L to 79.0)
+        assertEquals(80.0, weightOn(15, w)!!, 1e-9)
+        assertEquals(79.0, weightOn(25, w)!!, 1e-9)
+        assertEquals(80.0, weightOn(5, w)!!, 1e-9)
+        assertNull(weightOn(5, emptyList()))
+    }
+
+    @Test fun pacedDropsImpossibleTimes() {
+        val ok = WorkoutSet(id = 1, exerciseId = 1, epochDay = 1, distanceKm = 3.0, durationSec = 1080)
+        val typo = ok.copy(id = 2, durationSec = 150) // 0:50 /km
+        val noTime = ok.copy(id = 3, durationSec = 0)
+        assertEquals(listOf(ok), listOf(ok, typo, noTime).paced())
+    }
+
+    @Test fun seedNamesAreUniqueAndMapToMuscles() {
+        val all = com.rjxavier.jets8.data.Seed.library.flatMap { (cat, l) -> l.map { Triple(cat, it.first, it.second) } }
+        assertEquals(all.size, all.map { it.second.lowercase() }.distinct().size)
+        val unmapped = all.filter { (cat, name, type) -> !isCardio(type, cat) && muscleWork(name, type, cat).primary.isEmpty() }
+        assertEquals(emptyList<Triple<String, String, Any>>(), unmapped)
+    }
+
+    @Test fun warmupsAreNotWorkingSets() {
+        val warm = set(4, 1, 60.0, 5).copy(warmup = true)
+        assertEquals(listOf(set(5, 1, 100.0, 5)), listOf(warm, set(5, 1, 100.0, 5)).working())
     }
 
     @Test fun summarizeCountsDistinctSessions() {
@@ -184,5 +231,35 @@ class StatsTest {
         // Time-only cardio gets a speed metric once a speed is typed in.
         assertEquals(true, Metric.SPEED in metricsFor(ExerciseType.TIME, listOf(typed)))
         assertEquals(false, Metric.SPEED in metricsFor(ExerciseType.TIME, listOf(derived.copy(distanceKm = 0.0))))
+    }
+
+    @Test fun setWarningCatchesTypos() {
+        val kg = Units(lb = false, mi = false, inch = false)
+        val past = listOf(set(1, 1, 80.0, 8), set(2, 1, 85.0, 8))
+        val lift = ExerciseType.WEIGHT_REPS
+        assertNull(setWarning(set(9, 2, 87.5, 8), lift, past, kg)) // normal progress
+        assertNull(setWarning(set(9, 2, 60.0, 8), lift, past, kg)) // a deload is fine
+        assertEquals("850 kg is more than any lift on record.", setWarning(set(9, 2, 850.0, 8), lift, past, kg))
+        assertEquals("150 kg is far above your heaviest set (85 kg).", setWarning(set(9, 2, 150.0, 8), lift, past, kg))
+        assertEquals("8.5 kg is far below your last top set (85 kg).", setWarning(set(9, 2, 8.5, 8), lift, past, kg))
+        assertEquals("No weight entered. Your last top set was 85 kg.", setWarning(set(9, 2, 0.0, 8), lift, past, kg))
+        assertNull(setWarning(set(9, 2, 20.0, 8).copy(warmup = true), lift, past, kg)) // light warm-ups are expected
+        assertEquals("80 reps is a lot for one set.", setWarning(set(9, 2, 80.0, 80), lift, past, kg))
+        assertNull(setWarning(set(2, 1, 85.0, 8), lift, past, kg)) // editing a set isn't compared with itself
+        assertNull(setWarning(set(9, 1, 100.0, 5), lift, emptyList(), kg)) // nothing to compare yet
+        assertEquals("7 kg is far below your last top set (71.25 kg).", setWarning(set(9, 2, 7.0, 10), lift, listOf(set(1, 1, 71.25, 10)), kg))
+
+        val run = ExerciseType.DISTANCE_TIME
+        assertEquals("3 km in 2:30 is 72 km/h.", setWarning(set(9, 2, 0.0, 0, km = 3.0, sec = 150), run, emptyList(), kg))
+        assertNull(setWarning(set(9, 2, 0.0, 0, km = 3.0, sec = 900), run, emptyList(), kg))
+        assertNull(setWarning(set(9, 2, 0.0, 0, km = 3.0), run, emptyList(), kg)) // distance alone is allowed
+    }
+
+    @Test fun weighInWarningComparesWithTrend() {
+        val kg = Units(lb = false, mi = false, inch = false)
+        assertNull(weighInWarning(80.2, 80.4, kg))
+        assertNull(weighInWarning(80.2, null, kg))
+        assertEquals("8 kg looks off for a body weight.", weighInWarning(8.0, 80.4, kg))
+        assertEquals("88 kg is 7.6 kg from your trend (80.4 kg).", weighInWarning(88.0, 80.4, kg))
     }
 }

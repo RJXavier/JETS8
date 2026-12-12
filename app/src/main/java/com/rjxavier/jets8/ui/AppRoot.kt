@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -105,9 +106,16 @@ private val exitAnim: Exit = {
         fadeOut(Motion.quick()) + slideOutHorizontally(Motion.short()) { -(it * 0.04f * dir).toInt() }
     } else slideOutHorizontally(Motion.medium()) { -it / 10 } + fadeOut(Motion.short())
 }
-private val popEnterAnim: Enter = { slideInHorizontally(Motion.medium()) { -it / 10 } + fadeIn(Motion.medium()) }
+// Back from a tab to Log moves like a tab switch, so the content follows the underline.
+private val popEnterAnim: Enter = {
+    if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) enterAnim(this)
+    else slideInHorizontally(Motion.medium()) { -it / 10 } + fadeIn(Motion.medium())
+}
 // Shrinks a little as it leaves, so dragging the back gesture previews the screen underneath.
-private val popExitAnim: Exit = { slideOutHorizontally(Motion.medium()) { it / 4 } + scaleOut(Motion.medium(), targetScale = 0.9f) + fadeOut(Motion.short()) }
+private val popExitAnim: Exit = {
+    if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) exitAnim(this)
+    else slideOutHorizontally(Motion.medium()) { it / 4 } + scaleOut(Motion.medium(), targetScale = 0.9f) + fadeOut(Motion.short())
+}
 
 // Log ↔ exercise: the card grows into the screen (see sharedContainer), so the screens only cross-fade.
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.logAndTrack() =
@@ -156,15 +164,15 @@ fun AppRoot(openPicker: Boolean = false) {
 
     CompositionLocalProvider(LocalUnits provides units, LocalUndo provides undo) {
         Box(Modifier.fillMaxSize().themeReveal().background(Punk.Screen)) {
-            // The page texture sits behind everything. The STREET option instead shows the faint
+            // The page texture sits behind everything. The STREET option adds the faint
             // street print at a fixed size, so it doesn't shift when the rest bar or bottom bar
             // comes and goes; it pans to each tab's slice.
+            Box(Modifier.fillMaxSize().pageTexture())
             if (Backdrop.current == Backdrop.STREET) StreetPrint(streetSlice(route), Modifier.safeDrawingPadding())
-            else Box(Modifier.fillMaxSize().pageTexture())
             // The status bar sits on the header band's texture, and the navigation bar on the
             // bottom bar's when that's showing, so the bands run to the screen edges.
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).headerTexture())
-            if (showBottom) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).headerTexture(fadeUp = true))
+            if (showBottom) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).headerTexture(fadeUp = true).background(BarPlate))
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f)) {
                     SharedTransitionLayout {
@@ -192,7 +200,7 @@ fun AppRoot(openPicker: Boolean = false) {
                             ) }
                         }
                         composable(Tab.CAL.route) {
-                            CalendarScreen(selectedDay = selectedDay, onPick = { selectedDay = minOf(it, today()); goTab(Tab.LOG) })
+                            CalendarScreen(selectedDay = selectedDay, onPickDay = { selectedDay = minOf(it, today()); goTab(Tab.LOG) })
                         }
                         composable(Tab.STATS.route) { ProgressScreen() }
                         composable(Tab.BODY.route) { BodyScreen() }
@@ -259,13 +267,14 @@ fun AppRoot(openPicker: Boolean = false) {
                     enter = expandVertically(Motion.medium(), expandFrom = Alignment.Top) + fadeIn(Motion.medium()),
                     exit = shrinkVertically(Motion.short(), shrinkTowards = Alignment.Top) + fadeOut(Motion.short()),
                 ) {
-                    BottomBar(route) { goTab(it) }
+                    // The LOG tab always opens on today, so sets never land on a day you only browsed.
+                    BottomBar(route) { if (it == Tab.LOG) selectedDay = today(); goTab(it) }
                 }
             }
             PrBanner(Modifier.align(Alignment.TopCenter).safeDrawingPadding())
             if (showSplash) {
                 val days by remember { app.repo.trainedDays }.collectAsState(emptyList())
-                SplashScreen(days.size) { showSplash = false }
+                SplashScreen(days.size) { showSplash = false; com.rjxavier.jets8.ui.components.Wall.splashDone() }
             }
         }
     }
@@ -314,7 +323,7 @@ private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
         }
     }
     // Same paper and texture as the header bands, so the bar reads as part of the page's frame.
-    Column(Modifier.fillMaxWidth().headerTexture(fadeUp = true)) {
+    Column(Modifier.fillMaxWidth().headerTexture(fadeUp = true).background(BarPlate)) {
         InkLine()
         Row(
             Modifier
@@ -353,15 +362,16 @@ private fun BottomBar(route: String?, onSelect: (Tab) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        // Unpicked labels use Muted, not Faint: at night Faint fell under 4.5:1 on the bar.
-                        val ink by animateColorAsState(if (sel) (if (Punk.isNight) Punk.Yellow else Punk.Ink) else Punk.Muted, Motion.short(), label = "tabInk")
-                        // The picked tab's icon sits on a small tilted yellow sticker that pops in.
+                        // Unpicked labels: a deeper grey by day (Muted dipped under 4.5:1 on dark textures),
+                        // Muted at night, where it already clears it.
+                        val idle = if (Punk.isNight) Punk.Muted else Color(0xFF3F3949)
+                        val ink by animateColorAsState(if (sel) (if (Punk.isNight) Punk.Yellow else Punk.Ink) else idle, Motion.short(), label = "tabInk")
+                        // The picked tab's icon sits on a small yellow sticker that pops in.
                         val on by animateFloatAsState(if (sel) 1f else 0f, Motion.pop(), label = "tabSticker")
                         val edge = Punk.Ink
                         Box(
                             Modifier
                                 .size(40.dp, 26.dp)
-                                .graphicsLayer { rotationZ = -3f * on }
                                 .drawBehind {
                                     if (on <= 0.01f) return@drawBehind
                                     scale(0.6f + 0.4f * on) {
@@ -397,7 +407,8 @@ private fun RestTimerBar() {
     val shake = remember { Animatable(0f) }
     LaunchedEffect(remaining) {
         val now = remaining
-        if (now != null) { last = now; go = false; return@LaunchedEffect }
+        // A new rest can cut the shake short: put the bar back in place.
+        if (now != null) { last = now; go = false; shake.snapTo(0f); return@LaunchedEffect }
         // Ran out on its own (not skipped): shake, say GO, then let the bar go.
         if (last <= 1 && last > 0) {
             go = true
@@ -466,3 +477,9 @@ private fun TimerBtn(text: String, spoken: String, red: Boolean = false, onClick
         contentAlignment = Alignment.Center,
     ) { Text(text, style = T.chip.copy(color = if (red) Punk.White else Punk.Led)) }
 }
+
+/**
+ * A paper plate over the bottom bar's texture, edge to edge: every background and the wall tint
+ * stay as a hint, and the tab labels keep 4.5:1 even on the darkest (day) or brightest (night) patch.
+ */
+private val BarPlate get() = Punk.Paper.copy(alpha = 0.85f)

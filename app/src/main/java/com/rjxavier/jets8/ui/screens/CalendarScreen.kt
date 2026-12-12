@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rjxavier.jets8.domain.clean
+import com.rjxavier.jets8.domain.compact
 import com.rjxavier.jets8.domain.today
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.state.CalendarViewModel
@@ -30,7 +31,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
+fun CalendarScreen(selectedDay: Long, onPickDay: (Long) -> Unit) {
+    val onPick: (Long) -> Unit = { Hints.used(Hints.CAL_DAY); onPickDay(it) }
     val vm = appViewModel { CalendarViewModel(it.repo) }
     val loaded by vm.data.collectAsState()
     val days = loaded?.days.orEmpty()
@@ -53,19 +55,22 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
         val range = ym.atDay(1).toEpochDay()..ym.atEndOfMonth().toEpochDay()
         trained.filter { it in range }.sortedDescending()
     }
-    val yearRange = LocalDate.of(ym.year, 1, 1).toEpochDay()..LocalDate.of(ym.year, 12, 31).toEpochDay()
-    val sessionsThisYear = trained.count { it in yearRange }
+    val u = LocalUnits.current
+    val monthVolume = monthDays.sumOf { loaded?.volume?.get(it) ?: 0.0 }
     val prevMonth = ym.minusMonths(1)
-    val prevSessions = trained.count { it in prevMonth.atDay(1).toEpochDay()..prevMonth.atEndOfMonth().toEpochDay() }
+    // Mid-month, compare like with like: the same days of last month, not all of it.
+    val partial = ym == thisMonth
+    val upTo = if (partial) minOf(LocalDate.ofEpochDay(today()).dayOfMonth, prevMonth.lengthOfMonth()) else prevMonth.lengthOfMonth()
+    val prevSessions = trained.count { it in prevMonth.atDay(1).toEpochDay()..prevMonth.atDay(upTo).toEpochDay() }
+    val prevLabel = prevMonth.month.name.take(3).lowercase().let { if (partial) "1–$upTo $it" else it }
     val monthSets = monthDays.sumOf { days[it]?.first ?: 0 }
     val (sessDelta, sessColor) = shortDelta(monthDays.size.toDouble(), prevSessions.toDouble())
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "CALENDAR", jp = "カレンダー") {
+        AppHeader(section = "CALENDAR") {
             HeaderNav(
-                // The title already carries the year for other years, so only this year's kicker names it.
-                kicker = if (ym.year == thisMonth.year) "${jpMonth(ym)} · ${ym.year}" else jpMonth(ym),
-                title = monthTitle(ym),
+                kicker = "${ym.year}",
+                title = monthName(ym),
                 onPrev = { monthStr = ym.minusMonths(1).toString() },
                 onNext = { monthStr = ym.plusMonths(1).toString() },
                 nextEnabled = ym < thisMonth,
@@ -81,7 +86,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                 selectedDay = selectedDay,
                 onPick = onPick,
                 showNav = false,
-                showLegend = false,
+                showLegend = true,
             )
             Spacer(Modifier.height(Page.Gap))
             // This month, its sets and the year so far, as one tile in three sections.
@@ -89,9 +94,9 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
             SectionedTile(
                 listOf(
                     listOf(
-                        TileCell("SESSIONS", "${monthDays.size}", "", if (note) "$sessDelta vs ${prevMonth.month.name.take(3).lowercase()}" else "this month", if (note) sessColor else Color.Unspecified, weight = 1.3f),
+                        TileCell("SESSIONS", "${monthDays.size}", "", if (note) "$sessDelta vs $prevLabel" else "this month", if (note) sessColor else Color.Unspecified, weight = 1.3f),
                         TileCell("SETS", "$monthSets", "", if (monthDays.isNotEmpty()) "${(monthSets.toDouble() / monthDays.size).clean(1)} / session" else "this month"),
-                        TileCell("YEAR", "$sessionsThisYear", "", "in ${ym.year}"),
+                        TileCell("LIFTED", compact(u.w(monthVolume)), u.wUnit, "this month"),
                     ),
                 ),
                 Modifier.flipIn(100),
@@ -146,7 +151,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(3.dp))
-                                Text("$exCount ${if (exCount == 1) "exercise" else "exercises"} · $setCount sets", style = T.tiny.copy(color = Punk.Muted))
+                                Text("$exCount ${if (exCount == 1) "exercise" else "exercises"} · $setCount ${if (setCount == 1) "set" else "sets"}", style = T.tiny.copy(color = Punk.Muted))
                             }
                             Spacer(Modifier.width(8.dp))
                             InkIcon(Glyph.NEXT, Punk.Ink, 18.dp)
@@ -154,7 +159,7 @@ fun CalendarScreen(selectedDay: Long, onPick: (Long) -> Unit) {
                     }
                 }
             }
-            Hint("tap a day to open its log", Modifier.padding(top = 10.dp))
+            OnceHint(Hints.CAL_DAY, "tap a day to open its log", Modifier.padding(top = 10.dp))
         }
     }
 }

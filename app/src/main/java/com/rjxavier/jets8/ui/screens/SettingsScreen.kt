@@ -1,6 +1,5 @@
 package com.rjxavier.jets8.ui.screens
 
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.selected
@@ -18,7 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.rjxavier.jets8.domain.bmi
+import com.rjxavier.jets8.domain.STEP_MAX
+import com.rjxavier.jets8.domain.STEP_MIN
 import com.rjxavier.jets8.domain.clean
+import com.rjxavier.jets8.domain.customStep
 import com.rjxavier.jets8.domain.fmtDuration
 import com.rjxavier.jets8.domain.parseHms
 import com.rjxavier.jets8.ui.components.*
@@ -27,7 +30,9 @@ import com.rjxavier.jets8.ui.state.appViewModel
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.onPage
+import com.rjxavier.jets8.data.CsvIO
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 private const val REST_MIN = 5
 private const val REST_MAX = 600
@@ -52,6 +57,7 @@ fun SettingsScreen(onBackground: () -> Unit) {
     var confirmWipe by remember { mutableStateOf(false) }
     // CUSTOM stays selected once chosen, even if the value happens to match a preset.
     var custom by remember { mutableStateOf(rest !in REST_PRESETS) }
+    var customStep by remember { mutableStateOf(step !in STEP_PRESETS) }
 
     val exportWorkouts = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) vm.run({ app.repo.exportWorkouts(ctx, uri) }, { "EXPORTED $it SETS" }, "EXPORT FAILED") { ctx.toast(it) }
@@ -62,38 +68,57 @@ fun SettingsScreen(onBackground: () -> Unit) {
     val exportRoutines = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) vm.run({ app.repo.exportRoutines(ctx, uri) }, { "EXPORTED $it ROUTINES" }, "EXPORT FAILED") { ctx.toast(it) }
     }
+    // Import reads the file first and asks before anything is added.
+    var pendingImport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val scope = rememberCoroutineScope()
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.run({ app.repo.importCsv(ctx, uri) }, { it }, "IMPORT FAILED") { ctx.toast(it) }
+        if (uri != null) scope.launch {
+            runCatching { app.repo.readCsv(ctx, uri) }
+                .onSuccess { text -> CsvIO.preview(text)?.let { pendingImport = text to it } ?: ctx.toast("NOT A JETS8 CSV") }
+                .onFailure { ctx.toast("IMPORT FAILED: ${it.message}") }
+        }
     }
-
-    val steps = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
+    val hideInRecents by app.prefs.hideInRecents.collectAsState()
+    val cloudBackup by app.prefs.cloudBackup.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "SYSTEM", jp = "設定")
+        AppHeader(section = "SYSTEM")
         Column(Modifier.verticalScroll(rememberScrollState()).padding(Page.Margin)) {
             SectionLabel("LOOK")
             PunkCard {
-                ToggleRow("Theme", listOf("AUTO", "DAY", "NIGHT"), theme) { t -> ThemeReveal.run { app.prefs.setTheme(t) } }
-                Text("AUTO follows your phone's dark mode.", style = T.tiny.copy(color = Punk.Muted), modifier = Modifier.padding(bottom = 6.dp))
+                InlineToggle("Theme", listOf("AUTO", "DAY", "NIGHT"), theme, 210.dp) { t -> ThemeReveal.run { app.prefs.setTheme(t) } }
                 Hairline()
                 BackdropRow(backdrop, onBackground)
             }
 
             SectionLabel("UNITS", Modifier.padding(top = 10.dp))
             PunkCard {
-                ToggleRow("Weight", listOf("KG", "LB"), if (lb) 1 else 0) { app.prefs.setWeightLb(it == 1) }
+                InlineToggle("Weight", listOf("KG", "LB"), if (lb) 1 else 0) { app.prefs.setWeightLb(it == 1) }
                 Hairline()
-                ToggleRow("Distance & speed", listOf("KM · KM/H", "MI · MPH"), if (mi) 1 else 0) { app.prefs.setDistanceMi(it == 1) }
+                InlineToggle("Distance", listOf("KM", "MI"), if (mi) 1 else 0) { app.prefs.setDistanceMi(it == 1) }
                 Hairline()
-                ToggleRow("Height", listOf("CM", "IN"), if (inch) 1 else 0) { app.prefs.setHeightIn(it == 1) }
+                InlineToggle("Height", listOf("CM", "IN"), if (inch) 1 else 0) { app.prefs.setHeightIn(it == 1) }
                 Hairline()
-                ToggleRow("Weight step · ${if (lb) "lb" else "kg"}", steps.map { it.clean() }, steps.indexOf(step).coerceAtLeast(0)) { app.prefs.setWeightStep(steps[it]) }
-                Text("Data is stored in metric and converted for display.", style = T.tiny.copy(color = Punk.Muted), modifier = Modifier.padding(bottom = 6.dp))
+                Text("Weight step · ${if (lb) "lb" else "kg"}", style = T.body, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                Segmented(
+                    STEP_PRESETS.map { it.clean() } + "CUSTOM",
+                    if (customStep) STEP_PRESETS.size else STEP_PRESETS.indexOf(step).coerceAtLeast(0),
+                    Modifier.fillMaxWidth(),
+                    weights = STEP_PRESETS.map { 1f } + 2f,
+                ) { i ->
+                    if (i == STEP_PRESETS.size) customStep = true
+                    else { customStep = false; app.prefs.setWeightStep(STEP_PRESETS[i]) }
+                }
+                if (customStep) {
+                    Spacer(Modifier.height(10.dp))
+                    StepStepper(step, lb) { app.prefs.setWeightStep(it) }
+                }
+                Spacer(Modifier.height(8.dp))
             }
 
             SectionLabel("REST TIMER", Modifier.padding(top = 10.dp))
             PunkCard {
-                KeyValueRow("Length") { LedStrip(fmtDuration(rest), fontSize = 16) }
+                Spacer(Modifier.height(8.dp))
                 Segmented(
                     REST_PRESETS.map { fmtDuration(it) } + "CUSTOM",
                     if (custom) REST_PRESETS.size else REST_PRESETS.indexOf(rest).coerceAtLeast(0),
@@ -107,11 +132,17 @@ fun SettingsScreen(onBackground: () -> Unit) {
                 if (custom) {
                     Spacer(Modifier.height(10.dp))
                     RestStepper(rest) { app.prefs.setRestSeconds(it) }
-                    Text("−/+ steps 15 s, or type any time from 0:05 to 10:00.", style = T.tiny.copy(color = Punk.Muted), modifier = Modifier.padding(top = 4.dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 Hairline()
-                ToggleRow("Auto-start after a set", listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
+                InlineToggle("Auto-start after a set", listOf("ON", "OFF"), if (autoRest) 0 else 1) { app.prefs.setAutoRest(it == 0) }
+            }
+
+            SectionLabel("PRIVACY", Modifier.padding(top = 10.dp))
+            PunkCard {
+                InlineToggle("Hide in recent apps", listOf("ON", "OFF"), if (hideInRecents) 0 else 1) { app.prefs.setHideInRecents(it == 0) }
+                Hairline()
+                InlineToggle("Google cloud backup", listOf("ON", "OFF"), if (cloudBackup) 0 else 1) { app.prefs.setCloudBackup(it == 0) }
             }
 
             SectionLabel("DATA", Modifier.padding(top = 10.dp))
@@ -130,18 +161,31 @@ fun SettingsScreen(onBackground: () -> Unit) {
                 Hairline()
                 KeyValueRow("Import CSV", onClick = { importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }) { CsvTag(Glyph.IMPORT) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             PunkButton("WIPE ALL LOGS", { confirmWipe = true }, Modifier.fillMaxWidth(), BtnStyle.DANGER)
 
-            Row(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Logo(fontSize = 12)
+            Row(Modifier.padding(top = 14.dp, bottom = 8.dp)) {
+                Logo(13.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "The only gym tracker you'll need. Designed & created by Raj Xavier Rozario.",
+                    "JETS8™ is a focused, training log for your lifts." + "© 2026 Raj Xavier Rozario. All rights reserved.",
                     style = T.tiny.copy(color = Punk.Muted).onPage(),
                 )
             }
         }
+    }
+
+    pendingImport?.let { (text, what) ->
+        ConfirmDialog(
+            title = "IMPORT CSV",
+            message = "Add $what from this file? Anything you already have is skipped.",
+            confirmText = "IMPORT",
+            onConfirm = {
+                pendingImport = null
+                vm.run({ app.repo.importCsv(text) }, { it }, "IMPORT FAILED") { ctx.toast(it) }
+            },
+            onDismiss = { pendingImport = null },
+        )
     }
 
     if (confirmWipe) {
@@ -158,6 +202,15 @@ fun SettingsScreen(onBackground: () -> Unit) {
     }
 }
 
+/** One-line setting: label on the left, a compact switch on the right. */
+@Composable
+private fun InlineToggle(label: String, options: List<String>, selected: Int, width: androidx.compose.ui.unit.Dp = 132.dp, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = T.body, modifier = Modifier.weight(1f))
+        Segmented(options, selected, Modifier.width(width), onSelect = onSelect)
+    }
+}
+
 /** The current background as a swatch and its name; opens the Background screen. */
 @Composable
 private fun BackdropRow(b: Backdrop, onOpen: () -> Unit) {
@@ -165,10 +218,10 @@ private fun BackdropRow(b: Backdrop, onOpen: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = "Change background", onClick = onOpen)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.size(46.dp).border(2.dp, Punk.Ink)) {
+        Column(Modifier.size(40.dp).border(2.dp, Punk.Ink)) {
             Box(Modifier.fillMaxWidth().height(15.dp).headerTexture(b, preview = true))
             Box(Modifier.fillMaxWidth().height(2.dp).background(Punk.Red))
             Box(Modifier.fillMaxWidth().weight(1f).background(Punk.Screen).then(if (b == Backdrop.STREET) Modifier.halftone(Punk.Screen) else Modifier.pageTexture(b, preview = true)))
@@ -176,10 +229,7 @@ private fun BackdropRow(b: Backdrop, onOpen: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Background", style = T.body)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(b.label, style = T.head)
-                Text("  ${b.jp}", style = T.jp.copy(color = Punk.Muted))
-            }
+            Text(b.label, style = T.head)
         }
         InkIcon(Glyph.NEXT, Punk.Ink, 22.dp)
     }
@@ -211,11 +261,34 @@ private fun RestStepper(seconds: Int, onChange: (Int) -> Unit) {
     )
 }
 
+private val STEP_PRESETS = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
+
+/** − [step] + for a custom weight step; −/+ move by 0.25, typing takes any step in [STEP_MIN]..[STEP_MAX]. */
+@Composable
+private fun StepStepper(step: Double, lb: Boolean, onChange: (Double) -> Unit) {
+    var text by remember { mutableStateOf(step.clean()) }
+    fun set(v: Double) {
+        val c = customStep(v)
+        text = c.clean()
+        onChange(c)
+    }
+    Stepper(
+        "CUSTOM STEP · ${if (lb) "LB" else "KG"}", text,
+        { v ->
+            text = v.decimalInput().take(5)
+            text.toDoubleOrNull()?.takeIf { it in STEP_MIN..STEP_MAX }?.let { onChange(customStep(it)) }
+        },
+        onMinus = { set(step - 0.25) },
+        onPlus = { set(step + 0.25) },
+        placeholder = "0",
+    )
+}
+
 /** The trailing end of a CSV row: a small ".CSV" stamp, the in/out icon and the go chevron. */
 @Composable
 private fun CsvTag(glyph: Glyph) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.rotate(-4f).border(1.5.dp, Punk.Ink).padding(horizontal = 4.dp)) { Text(".CSV", style = T.chip) }
+        Box(Modifier.border(1.5.dp, Punk.Ink).padding(horizontal = 4.dp)) { Text(".CSV", style = T.chip) }
         Spacer(Modifier.width(8.dp))
         InkIcon(glyph, Punk.Ink, 18.dp)
         InkIcon(Glyph.NEXT, Punk.Ink, 18.dp)

@@ -29,17 +29,18 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 
 /**
- * Header band for the main tabs: textured paper with the JETS8 logo, the section name and
- * a Japanese label, optional extra content (date or month navigation), and a red rule.
+ * Header band for the main tabs: textured paper with the JETS8 logo, the section name,
+ * optional extra content (date or month navigation), and a red rule.
  */
 @Composable
-fun AppHeader(section: String?, jp: String, content: (@Composable ColumnScope.() -> Unit)? = null) {
+fun AppHeader(section: String?, content: (@Composable ColumnScope.() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().headerTexture()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (content != null) 2.dp else 10.dp),
@@ -47,23 +48,17 @@ fun AppHeader(section: String?, jp: String, content: (@Composable ColumnScope.()
         ) {
             Logo()
             Spacer(Modifier.weight(1f))
-            if (section != null) {
-                Text(section.uppercase(), style = T.title)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(jp, style = T.jpSmall, modifier = Modifier.clearAndSetSemantics { })
+            if (section != null) Text(section.uppercase(), style = T.title)
         }
         content?.invoke(this)
         InkLine(3.dp, Punk.Red)
     }
 }
 
-/** The JETS8 wordmark: page-coloured letters on an ink block. */
+/** The JETS8 wordmark from the splash, small, at [em] letter size. */
 @Composable
-fun Logo(fontSize: Int = 15) {
-    Box(Modifier.background(Punk.Ink).padding(horizontal = 6.dp)) {
-        Text("JETS8", style = T.display.copy(color = Punk.Screen, fontSize = fontSize.sp))
-    }
+fun Logo(em: Dp = 21.dp) {
+    Wordmark(em, Modifier.semantics { contentDescription = "JETS8" })
 }
 
 /** "‹  kicker / TITLE  ›" navigation used in header bands for the day or the month. */

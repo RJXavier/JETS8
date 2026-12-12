@@ -2,6 +2,7 @@ package com.rjxavier.jets8.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
@@ -13,14 +14,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.rjxavier.jets8.data.Exercise
 import com.rjxavier.jets8.data.ExerciseType
 import com.rjxavier.jets8.data.WorkoutSet
+import com.rjxavier.jets8.data.working
 import com.rjxavier.jets8.domain.*
 import com.rjxavier.jets8.timer.RestTimer
 import com.rjxavier.jets8.ui.components.*
@@ -37,7 +42,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
     val u = LocalUnits.current
     val undo = LocalUndo.current
     val haptics = rememberHaptics()
-    val view = LocalView.current
+    var spoken by remember { mutableStateOf("") }
     // Centre of SAVE SET on screen, where the print's ripple starts.
     var saveAt by remember { mutableStateOf(Offset.Zero) }
     val step by app.prefs.weightStep.collectAsState()
@@ -53,11 +58,16 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
     val hasDamper = cardio && takesDamper(ex.name)
 
     val todays = remember(allSets, day) { allSets.filter { it.epochDay == day } }
-    val bestId = remember(allSets) { bestSetId(allSets, ex.type) }
-    val prevSets = remember(allSets, day) {
-        val d = allSets.lastOrNull { it.epochDay < day }?.epochDay
-        if (d == null) emptyList() else allSets.filter { it.epochDay == d }
+    // Warm-ups are shown in today's list but never scored: records, suggestions and last time skip them.
+    val working = remember(allSets) { allSets.working() }
+    val todayWorking = todays.count { !it.warmup }
+    val bestId = remember(working) { bestSetId(working, ex.type) }
+    val prevSets = remember(working, day) {
+        val d = working.lastOrNull { it.epochDay < day }?.epochDay
+        if (d == null) emptyList() else working.filter { it.epochDay == d }
     }
+    val supersetNext by vm.supersetNext.collectAsState()
+    val previous by vm.previous.collectAsState()
 
     var weight by rememberSaveable { mutableStateOf("") }
     var reps by rememberSaveable { mutableStateOf("") }
@@ -69,6 +79,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
     var incline by rememberSaveable { mutableStateOf("") }
     var damper by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
+    var warm by rememberSaveable { mutableStateOf(false) }
     var showNote by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableLongStateOf(-1L) }
     var primed by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +113,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
         speed = if (s.speed > 0) u.d(s.speed).clean(1) else ""
         incline = if (s.incline > 0) s.incline.clean(1) else ""
         damper = if (s.damper > 0) s.damper.toString() else ""
+        warm = s.warmup
     }
 
     fun fill(g: Suggestion) {
@@ -146,6 +158,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
             incline = if (hasIncline) incline.toDoubleOrNull()?.coerceIn(0.0, 40.0) ?: 0.0 else 0.0,
             damper = if (hasDamper) damper.toIntOrNull()?.coerceIn(0, 10) ?: 0 else 0,
             note = note.trim(),
+            warmup = warm && ex.type == ExerciseType.WEIGHT_REPS,
         )
     }
 
@@ -153,38 +166,47 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
 
     fun stopEditing() { editingId = -1L; note = ""; showNote = false }
 
-    fun save() {
+    // A set that looks like a typo waits here until the user saves it anyway or goes back to fix it.
+    var check by remember { mutableStateOf<String?>(null) }
+
+    fun save(force: Boolean = false) {
         val s = build(editing)
         if (day > today()) { ctx.toast("YOU CAN'T LOG FUTURE WORKOUTS"); return }
         if (s == null) { ctx.toast("ENTER A VALUE FIRST"); return }
+        if (!force) setWarning(s, ex.type, working, u)?.let { check = it; return }
         if (editing != null) {
             vm.update(s)
             haptics.confirm()
             stopEditing()
         } else {
-            val prevBest = allSets.maxOfOrNull { prKey(it, ex.type) } ?: 0.0
+            val prevBest = working.maxOfOrNull { prKey(it, ex.type) } ?: 0.0
             beforeSave = todays.mapTo(HashSet()) { it.id }
             val n = todays.size + 1
-            // A run or a bike ride isn't followed by a rest between sets.
-            val rests = autoRest && !cardio
+            // A run or a bike ride isn't followed by a rest between sets, and nor is the first
+            // half of a superset: the rest comes after its partner.
+            val rests = autoRest && !cardio && !supersetNext && day == today()
             vm.add(s) { takeBack ->
                 undo.show("Set $n saved") {
                     takeBack()
                     if (rests) RestTimer.stop()
-                    view.announceForAccessibility("Set $n removed")
+                    spoken = "Set $n removed"
                 }
             }
             note = ""
             showNote = false
             PrintRipple.fire(saveAt)
-            val pr = prKey(s, ex.type) > prevBest + 1e-9
+            val pr = !s.warmup && prKey(s, ex.type) > prevBest + 1e-9
             if (pr) {
                 haptics.heavy()
                 PrMoment.fire("NEW ALL-TIME BEST")
             } else haptics.confirm()
-            view.announceForAccessibility("Set $n saved, ${formatSet(s, ex.type, u)}" + if (pr) ", new all-time best" else "")
-            if (rests) RestTimer.start(ctx, restSec)
+            spoken = "Set $n saved, ${formatSet(s, ex.type, u)}" + if (pr) ", new all-time best" else ""
+            if (rests) { RestTimer.start(ctx, restSec); Hints.used(Hints.AUTO_REST) }
         }
+    }
+
+    check?.let { msg ->
+        ConfirmDialog("CHECK THIS SET", "$msg Save it anyway?", confirmText = "SAVE", onConfirm = { check = null; save(force = true) }, onDismiss = { check = null })
     }
 
     val weightStepper: @Composable (Modifier) -> Unit = { m ->
@@ -204,18 +226,43 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
         )
     }
 
+    // TalkBack hears what saving or undoing did; the node shows nothing.
+    Box {
+        LiveAnnouncement(spoken)
     LazyColumn(contentPadding = PaddingValues(horizontal = Page.Margin, vertical = Page.Margin), verticalArrangement = Arrangement.spacedBy(Page.Gap)) {
         if (editing == null && (suggestion != null || target != null)) {
             item {
-                SuggestionCard(ex.type, suggestion, todays.size, target?.sets) { suggestion?.let { fill(it) } }
+                SuggestionCard(ex.type, suggestion, todayWorking, target?.sets) { suggestion?.let { fill(it) } }
             }
         }
         // Target sets done: offer the routine's next exercise.
         val t = target
         val n = next
-        if (editing == null && t != null && n != null && todays.size >= t.sets) {
+        if (editing == null && t != null && n != null && todayWorking >= t.sets) {
             item(key = "next") {
                 PunkButton("NEXT: ${exMap[n.exerciseId]?.name?.uppercase() ?: "…"} ›", { onNext(n.exerciseId) }, Modifier.fillMaxWidth().animateItem())
+            }
+        }
+        // Superset with whatever was logged just before: its rest timer then waits for this one.
+        val p = previous
+        val prevEx = p?.first?.takeIf { it != ex.id }?.let { exMap[it] }
+        if (editing == null && !cardio && prevEx != null) {
+            item(key = "superset") {
+                val on = p.second
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Switch, onClickLabel = if (on) "Stop the superset" else "Superset with ${prevEx.name}") { haptics.tick(); vm.setSuperset(!on) }
+                        .semantics { stateDescription = if (on) "on" else "off" }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(18.dp).border(1.5.dp, Punk.Ink).background(if (on) Punk.Yellow else Punk.Card), contentAlignment = Alignment.Center) {
+                        if (on) Text("✓", style = T.chip.copy(color = Punk.Black))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Superset with ${prevEx.name}", style = T.label.onPage(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
         item {
@@ -322,10 +369,27 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PunkButton("SAVE SET", { save() }, Modifier.weight(1f).onGloballyPositioned { saveAt = it.boundsInRoot().center })
+                        PunkButton(if (warm) "SAVE WARM-UP" else "SAVE SET", { save() }, Modifier.weight(1f).onGloballyPositioned { saveAt = it.boundsInRoot().center })
+                        if (ex.type == ExerciseType.WEIGHT_REPS) WarmupKey(warm) { warm = !warm }
                         if (!showNote && note.isBlank()) {
                             EditKey({ showNote = true }, "Add a note", label = "NOTE")
                         }
+                    }
+                    // Manual rest start: greyed out while saving a set starts it for you. Only
+                    // today: nobody rests between sets they're filling in after the fact.
+                    val auto = autoRest && !cardio && !supersetNext
+                    if (day == today()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PunkButton(
+                            "START REST · ${fmtDuration(restSec)}", { haptics.confirm(); RestTimer.start(ctx, restSec) },
+                            Modifier.weight(1f), BtnStyle.SECONDARY, enabled = !auto,
+                            description = if (auto) "Rest starts by itself after each set" else "Start the rest timer",
+                        )
+                    }
+                    // Explained until the first auto rest has run; after that you've seen it work.
+                    if (auto) OnceHint(Hints.AUTO_REST, "Rest starts by itself after each set. Turn off auto-start in SYS to start it yourself.", Modifier.padding(top = 4.dp))
+                    else if (supersetNext && autoRest && !cardio) Text("Superset: rest starts after the next exercise.", style = T.tiny.onPage(), modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
@@ -350,6 +414,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
                         EmptyLine("No sets logged yet.")
                     } else {
                         val fresh = beforeSave?.let { b -> todays.mapNotNullTo(HashSet()) { it.id.takeIf { id -> id !in b } } }.orEmpty()
+                        val labels = setLabels(todays)
                         todays.forEachIndexed { i, s ->
                             key(s.id) {
                                 SwipeToDelete({
@@ -362,7 +427,9 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
                                         first = i == 0,
                                         selected = s.id == editingId,
                                         fresh = s.id in fresh,
+                                        label = labels[i],
                                         onClick = {
+                                            Hints.used(Hints.EDIT_SET)
                                             if (editingId == s.id) stopEditing()
                                             else { editingId = s.id; fill(s); note = s.note; showNote = s.note.isNotBlank() }
                                         },
@@ -372,7 +439,7 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
                         }
                     }
                 }
-                if (todays.isNotEmpty()) Hint("tap a set to edit it · swipe to delete", Modifier.padding(top = 6.dp))
+                if (todays.isNotEmpty()) OnceHint(Hints.EDIT_SET, "tap a set to edit it · swipe to delete", Modifier.padding(top = 6.dp))
             }
         }
         if (prevSets.isNotEmpty()) {
@@ -380,13 +447,29 @@ fun TrackTab(ex: Exercise, day: Long, allSets: List<WorkoutSet>, vm: TrackViewMo
                 Column {
                     SectionLabel("LAST TIME · ${shortDay(prevSets.first().epochDay)}", trailing = "tap a set to copy ↑")
                     PunkCard(dim = true) {
-                        prevSets.forEachIndexed { i, s -> SetRow(s, ex.type, u, isBest = s.id == bestId, first = i == 0, dim = true, onClick = { fill(s) }) }
+                        prevSets.forEachIndexed { i, s -> SetRow(s, ex.type, u, isBest = s.id == bestId, first = i == 0, dim = true, label = "${i + 1}", onClick = { fill(s) }) }
                     }
                 }
             }
         }
         item(key = "muscles") { ExerciseMusclePanel(ex, categoryName) }
     }
+    }
+}
+
+/** W: the next set saves as a warm-up. Yellow when on. */
+@Composable
+private fun WarmupKey(on: Boolean, onToggle: () -> Unit) {
+    val haptics = rememberHaptics()
+    Box(
+        Modifier
+            .padding(start = 8.dp)
+            .size(Ctl.Height)
+            .clickable(role = Role.Switch, onClickLabel = if (on) "Save as a working set" else "Save as a warm-up") { haptics.tick(); onToggle() }
+            .semantics { contentDescription = "Warm-up"; stateDescription = if (on) "on" else "off" }
+            .inked(fill = if (on) Punk.Yellow else Punk.Card, shadow = if (on) Punk.Ink else Punk.Sel, offset = 2.dp, border = 1.5.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text("W", style = T.button.copy(color = if (on) Punk.Black else Punk.Ink), modifier = Modifier.clearAndSetSemantics { }) }
 }
 
 /** A small LED panel: caption over a value, e.g. PACE 5:50 /km. */
@@ -422,7 +505,7 @@ private fun SuggestionCard(type: ExerciseType, s: Suggestion?, doneSets: Int, ta
     val u = LocalUnits.current
     PunkCard(dim = true) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Ctl.Height)) {
-            Sticker("NEXT", Punk.Ink, fg = Punk.Paper, tilt = -3f)
+            Sticker("NEXT", Punk.Ink, fg = Punk.Paper)
             Spacer(Modifier.width(10.dp))
             Text(s?.let { suggestionText(it, type, u) } ?: "—", style = T.bodyBold, modifier = Modifier.weight(1f))
             if (targetSets != null) {

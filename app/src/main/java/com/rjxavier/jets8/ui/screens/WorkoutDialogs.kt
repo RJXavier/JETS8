@@ -136,7 +136,7 @@ fun CopyWorkoutDialog(targetDay: Long, onDismiss: () -> Unit, onCopy: (fromDay: 
                             exMap[exId]?.name ?: "—", style = T.body,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text("${s.size} sets", style = T.tiny.copy(color = Punk.Muted))
+                        Text("${s.size} ${if (s.size == 1) "set" else "sets"}", style = T.tiny.copy(color = Punk.Muted))
                     }
                 }
                 if (perEx.size > 8) Text("+ ${perEx.size - 8} more", style = T.tiny)

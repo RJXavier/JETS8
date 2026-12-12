@@ -197,9 +197,6 @@ object T {
     val ledSmall get() = led.copy(fontSize = 14.sp)
     /** Smaller LED field text. */
     val ledField get() = led.copy(fontSize = 20.sp)
-    val jp get() = TextStyle(color = Punk.Ink, fontFamily = Dot, fontSize = 13.sp)
-    /** Japanese label in a header band. */
-    val jpSmall get() = jp.copy(color = Punk.Faint, fontSize = 12.sp)
 }
 
 /** Shared animation timings and easing, so everything moves at the same pace. */

@@ -354,8 +354,10 @@ fun Segmented(
     val w = options.indices.map { weights?.getOrNull(it) ?: 1f }
     val total = w.sum()
     val starts = w.runningFold(0f) { acc, x -> acc + x }
-    val left by animateFloatAsState(starts[selected.coerceIn(options.indices)] / total, Motion.pop(), label = "segL")
-    val right by animateFloatAsState(starts[selected.coerceIn(options.indices) + 1] / total, Motion.pop(), label = "segR")
+    // Nothing picked yet (selected = -1): no block.
+    val on = selected in options.indices
+    val left by animateFloatAsState(if (on) starts[selected] / total else 0f, Motion.pop(), label = "segL")
+    val right by animateFloatAsState(if (on) starts[selected + 1] / total else 0f, Motion.pop(), label = "segR")
     val sel = Punk.Sel
     Row(
         modifier.fillMaxWidth().height(Ctl.Small).border(1.5.dp, Punk.Ink).background(Punk.Card).drawBehind {
@@ -574,16 +576,6 @@ fun KeyValueRow(label: String, onClick: (() -> Unit)? = null, value: @Composable
     ) {
         Text(label, style = T.body, modifier = Modifier.weight(1f))
         value()
-    }
-}
-
-/** A setting with its label on top and a full-width segmented toggle underneath. */
-@Composable
-fun ToggleRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(label, style = T.body)
-        Spacer(Modifier.height(6.dp))
-        Segmented(options, selected, onSelect = onSelect)
     }
 }
 

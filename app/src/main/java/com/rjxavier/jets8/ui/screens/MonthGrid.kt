@@ -42,15 +42,8 @@ import java.util.Locale
 
 private val SPOKEN = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
-private val JP_MONTHS = listOf("一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月")
-
-fun jpMonth(m: YearMonth): String = JP_MONTHS[m.monthValue - 1]
-
-/** "NOVEMBER", or "NOVEMBER 2025" when it isn't the current year. */
-fun monthTitle(m: YearMonth): String {
-    val fmt = if (m.year == LocalDate.now().year) "MMMM" else "MMMM yyyy"
-    return m.format(DateTimeFormatter.ofPattern(fmt, Locale.ENGLISH)).uppercase(Locale.ENGLISH)
-}
+/** "DECEMBER": the year sits above it in the header. */
+fun monthName(m: YearMonth): String = m.month.name
 
 /**
  * Monday-first month grid on a white card, like the other cards. Trained days are red squares,
@@ -76,8 +69,8 @@ fun MonthGrid(
     Column {
         if (showNav) {
             HeaderNav(
-                kicker = jpMonth(month),
-                title = monthTitle(month),
+                kicker = "${month.year}",
+                title = monthName(month),
                 onPrev = { onMonthChange(month.minusMonths(1)) },
                 onNext = { onMonthChange(month.plusMonths(1)) },
                 nextEnabled = month < thisMonth,

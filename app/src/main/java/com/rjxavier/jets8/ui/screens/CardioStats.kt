@@ -37,7 +37,8 @@ fun CardioPanel(data: StatsData, exMap: Map<Long, Exercise>, categories: List<Ca
     val cardio = remember(data, exMap, categories) {
         val names = categories.associate { it.id to it.name }
         val ids = exMap.values.filter { isCardio(it.type, names[it.categoryId]) }.map { it.id }.toHashSet()
-        data.recent.filter { it.exerciseId in ids }
+        // An impossible speed is a typo: leave it out of minutes, distance and the goal, not just pace.
+        data.recent.filter { it.exerciseId in ids && !it.tooFast() }
     }
     if (cardio.isEmpty()) {
         PunkCard(title = "NO CARDIO YET") { EmptyLine("Log a run, ride or row and its minutes, distance and pace show up here.") }
@@ -56,7 +57,7 @@ fun CardioPanel(data: StatsData, exMap: Map<Long, Exercise>, categories: List<Ca
 
     Column(verticalArrangement = Arrangement.spacedBy(Page.Gap)) {
         val km = thisWeek.sumOf { it.distanceKm }
-        val timed = thisWeek.filter { it.distanceKm > 0 && it.durationSec > 0 }
+        val timed = thisWeek.paced()
         val pace = if (timed.isEmpty()) "—" else fmtDuration(u.pace(timed.sumOf { it.durationSec } / timed.sumOf { it.distanceKm }).toInt())
         val monthName = LocalDate.ofEpochDay(t).month.name.take(3)
         val g = goal?.let { u.d(it) }
@@ -64,12 +65,12 @@ fun CardioPanel(data: StatsData, exMap: Map<Long, Exercise>, categories: List<Ca
         SectionedTile(
             listOf(
                 listOf(
-                    TileCell("MIN · THIS WEEK", "$mins", "min", "$dMin vs last", cMin, weight = 1.35f),
-                    TileCell("SESSIONS", "$sessions", "", dSes, cSes),
+                    TileCell("MIN · THIS WEEK", "$mins", "min", if (mins == 0 && thisWeek.isNotEmpty()) "no time logged" else "$dMin vs last", if (mins == 0 && thisWeek.isNotEmpty()) Punk.Muted else cMin, weight = 1.35f),
+                    TileCell("SESSIONS · WK", "$sessions", "", dSes, cSes),
                 ),
                 listOf(
                     TileCell(
-                        "$monthName GOAL", u.d(monthKm).clean(1), if (g != null) "/ ${g.clean(0)} ${u.dUnit}" else u.dUnit,
+                        if (g != null) "$monthName GOAL" else "$monthName · ${u.dUnit.uppercase()}", u.d(monthKm).clean(1), if (g != null) "/ ${g.clean(0)} ${u.dUnit}" else u.dUnit,
                         if (g == null) "tap to set" else "", dark = true, weight = 1.3f,
                         progress = g?.takeIf { it > 0 }?.let { (u.d(monthKm) / it).toFloat() },
                         onClickLabel = "Set distance goal", onClick = { editGoal = true },
@@ -194,11 +195,12 @@ private fun PaceByMachine(cardio: List<WorkoutSet>, exMap: Map<Long, Exercise>) 
             if (i > 0) Hairline()
             // Pace (seconds per unit, lower is faster) when every session has distance and time;
             // else minutes, or distance for runs logged without a time.
-            val distance = sessions.all { s -> s.sumOf { it.distanceKm } > 0 && s.sumOf { it.durationSec } > 0 }
+            val paced = sessions.map { it.paced() }
+            val distance = paced.all { it.isNotEmpty() }
             val timed = sessions.all { s -> s.sumOf { it.durationSec } > 0 }
             val vals = sessions.map { s ->
                 when {
-                    distance -> u.pace(s.sumOf { it.durationSec } / s.sumOf { it.distanceKm })
+                    distance -> paced[sessions.indexOf(s)].let { p -> u.pace(p.sumOf { it.durationSec } / p.sumOf { it.distanceKm }) }
                     timed -> s.sumOf { it.durationSec } / 60.0
                     else -> u.d(s.sumOf { it.distanceKm })
                 }

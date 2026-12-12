@@ -79,10 +79,6 @@ enum class Range(val label: String, val long: String, val days: Int?) {
     fun includes(day: Long, today: Long): Boolean = days == null || day > today - days
 }
 
-private val JP_DAYS = listOf("月", "火", "水", "木", "金", "土", "日")
-
-/** Kanji weekday, e.g. "日曜日". */
-fun jpWeekday(day: Long): String = JP_DAYS[LocalDate.ofEpochDay(day).dayOfWeek.value - 1] + "曜日"
 
 /** Short type tag for lists: "w×r", "reps", "dist", "time". */
 fun typeTag(t: ExerciseType): String = when (t) {
@@ -112,10 +108,12 @@ fun SetRow(
     showUnit: Boolean = true,
     /** The yellow left bar: the all-time best by default; History marks each day's best. */
     bar: Boolean = isBest,
+    /** Set number shown on the left ("W" for a warm-up); null for none. */
+    label: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     if (!first) Hairline()
-    val c = if (dim) Punk.Muted else Punk.Ink
+    val c = if (dim || s.warmup) Punk.Muted else Punk.Ink
     // Picked for editing: the yellow fades in, flashes once brighter, then settles.
     val rest = if (Punk.isNight) 0.22f else 0.45f
     val glow = remember { Animatable(if (selected) rest else 0f) }
@@ -134,6 +132,10 @@ fun SetRow(
             .padding(vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (label != null) Box(Modifier.width(26.dp)) {
+                if (s.warmup) Text("W", style = T.chip.copy(color = Punk.Black), modifier = Modifier.background(Punk.Yellow).border(1.dp, Punk.Ink).padding(horizontal = 4.dp))
+                else Text(label, style = T.tiny.copy(color = Punk.Muted))
+            }
             if (type == ExerciseType.WEIGHT_REPS) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                     Text(u.w(s.weightKg).clean(), style = T.bodyBold.copy(color = c))
@@ -217,7 +219,7 @@ fun ExerciseSelectDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(ex.name, style = T.bodyBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${counts[ex.id] ?: 0} sets", style = T.tiny.copy(color = Punk.Faint))
+                        Text((counts[ex.id] ?: 0).let { "$it ${if (it == 1) "set" else "sets"}" }, style = T.tiny.copy(color = Punk.Faint))
                     }
                     Hairline()
                 }
@@ -249,10 +251,10 @@ fun CompareRow(label: String, cells: List<Pair<String, Color>>, header: Boolean 
  * big, the change and best beside it, then metric chips, the LED chart and the range chips.
  */
 @Composable
-fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
+fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>, headline: Boolean = true) {
     val u = LocalUnits.current
     val metrics = remember(ex.type, sets) { metricsFor(ex.type, sets) }
-    var metric by remember(ex.id) { mutableStateOf(metrics.first()) }
+    var metric by remember(ex.id, metrics) { mutableStateOf(metrics.first()) }
     var range by rememberSaveable { mutableStateOf(Range.M3) }
     val t = today()
     val pts = remember(sets, metric, range) { dailySeries(sets.filter { range.includes(it.epochDay, t) }, metric) }
@@ -263,23 +265,23 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
         val last = pts.lastOrNull()?.second
         val (dt, dc) = if (first != null && last != null && pts.size >= 2) shortDelta(last, first, metric.lowerIsBetter) else "—" to Punk.Faint
         val best = bestOf(pts, metric)
-        HeadlineStrip(
-            HeadlineCell("LATEST", last?.let { metric.number(it, u) } ?: "—", metric.unit(u), metric.label.lowercase(), Punk.Muted),
+        if (headline) HeadlineStrip(
+            // Unit and what the number is share one line, so the three columns stay level.
+            HeadlineCell("LATEST", last?.let { metric.number(it, u) } ?: "—", listOf(metric.unit(u), metric.label.lowercase()).filter { it.isNotEmpty() }.joinToString(" · ")),
             // The change is a number in ink with a sticker saying which way it went.
             HeadlineCell(
-                "CHANGE", dt, first?.let { "from ${metric.number(it, u)}" } ?: range.long.lowercase(),
+                "CHANGE · ${range.label}", dt, first?.let { "from ${metric.number(it, u)}" } ?: range.long.lowercase(),
                 when (dc) { Punk.GreenText -> "BETTER"; Punk.RedText -> "WORSE"; else -> "" }, dc,
             ),
-            HeadlineCell("BEST", best?.let { metric.number(it, u) } ?: "—", metric.unit(u), "${pts.size} sessions", Punk.Muted),
+            HeadlineCell("BEST", best?.let { metric.number(it, u) } ?: "—", listOf(metric.unit(u), "${pts.size} sessions").filter { it.isNotEmpty() }.joinToString(" · ")),
         )
-        Spacer(Modifier.height(Page.Gap))
-        // The period lives in the card header; the metric switch sits right above the chart.
-        PunkCard(title = metric.label, trailing = {
+        if (headline) Spacer(Modifier.height(Page.Gap))
+        // The period lives in the card header and the metric right above the chart, both as chips.
+        PunkCard(title = "PROGRESS", trailing = {
             Box(Modifier.width(176.dp)) { ChipRow(Range.entries.map { it.label }, range.ordinal) { range = Range.entries[it] } }
         }) {
-            if (metrics.size <= 4) Segmented(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
-            else ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
-            Spacer(Modifier.height(10.dp))
+            ChipRow(metrics.map { it.label }, metrics.indexOf(metric)) { metric = metrics[it] }
+            Spacer(Modifier.height(6.dp))
             LineChart(
                 series = listOf(ChartSeries(pts.map { it.first.toDouble() to it.second }, Punk.Led, ex.name)),
                 xLabel = { shortDay(it.toLong()) },
@@ -287,7 +289,19 @@ fun ExerciseProgressChart(ex: Exercise, sets: List<WorkoutSet>) {
                 readout = { _, p -> "${shortDay(p.first.toLong())} · ${metric.display(p.second, u)}" },
                 height = 240.dp,
             )
+            // Without the headline strip, the latest value and the change ride under the chart.
+            if (!headline && last != null) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                LedChip("${metric.display(last, u).uppercase()} · LATEST")
+                Spacer(Modifier.weight(1f))
+                if (dc != Punk.Faint) DeltaSticker("$dt ${range.label}", if (dc == Punk.GreenText) Punk.Green else Punk.Red)
+            }
             Spacer(Modifier.height(6.dp))
         }
     }
+}
+
+/** Set labels in log order: working sets count 1, 2, 3…; warm-ups are "W" and don't count. */
+fun setLabels(sets: List<WorkoutSet>): List<String> {
+    var n = 0
+    return sets.map { if (it.warmup) "W" else "${++n}" }
 }

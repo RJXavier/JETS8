@@ -50,7 +50,7 @@ fun setsPerExercise(sets: List<WorkoutSet>): Map<Long, Int> = sets.groupingBy { 
 
 // ───────────────────────── the figures
 
-private class Outline(val muscle: Muscle?, val points: FloatArray) {
+internal class Outline(val muscle: Muscle?, val points: FloatArray) {
     val path = Path().apply {
         moveTo(points[0], points[1])
         for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
@@ -70,8 +70,11 @@ private class Outline(val muscle: Muscle?, val points: FloatArray) {
     }
 }
 
-private val FRONT_OUTLINES by lazy { FRONT_SHAPES.map { Outline(it.muscle, it.points) } }
-private val BACK_OUTLINES by lazy { BACK_SHAPES.map { Outline(it.muscle, it.points) } }
+private val FRONT by lazy { FRONT_SHAPES.map { Outline(it.muscle, it.points) } }
+private val BACK by lazy { BACK_SHAPES.map { Outline(it.muscle, it.points) } }
+
+/** The front or back figure. */
+internal fun bodyOutlines(back: Boolean): List<Outline> = if (back) BACK else FRONT
 
 /**
  * Front and back figures with each muscle shaded from yellow to red by its weighted sets, full
@@ -101,8 +104,8 @@ fun BodyHeatmap(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics { contentDescription = "Muscle map: $spoken" },
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        Figure("FRONT", FRONT_OUTLINES, fill, load, picked, pick)
-        Figure("BACK", BACK_OUTLINES, fill, load, picked, pick)
+        Figure("FRONT", bodyOutlines(back = false), fill, load, picked, pick)
+        Figure("BACK", bodyOutlines(back = true), fill, load, picked, pick)
     }
     if (trained.isEmpty()) {
         EmptyLine("No resistance sets yet.")
@@ -123,14 +126,22 @@ fun BodyHeatmap(
 }
 
 @Composable
-private fun Figure(label: String, outlines: List<Outline>, fill: (Muscle?) -> Color, load: Map<Muscle, Double>, picked: Muscle?, onTap: (Muscle?) -> Unit) {
+internal fun Figure(
+    label: String?,
+    outlines: List<Outline>,
+    fill: (Muscle?) -> Color,
+    load: Map<Muscle, Double>,
+    picked: Muscle?,
+    onTap: (Muscle?) -> Unit,
+    width: androidx.compose.ui.unit.Dp = 112.dp,
+) {
     // Light lines: faint ink on blank muscles, a pale edge on shaded ones so the colour leads.
     val line = Punk.Ink.copy(alpha = 0.22f)
     val lit = Color.White.copy(alpha = if (Punk.isNight) 0.35f else 0.6f)
     val pickLine = Punk.Ink.copy(alpha = 0.55f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
-            Modifier.width(112.dp).height(246.dp).pointerInput(outlines) {
+            Modifier.width(width).height(width * (BODY_H / BODY_W)).pointerInput(outlines) {
                 detectTapGestures { pos ->
                     val s = minOf(size.width / BODY_W, size.height / BODY_H)
                     val x = (pos.x - (size.width - BODY_W * s) / 2f) / s
@@ -154,7 +165,7 @@ private fun Figure(label: String, outlines: List<Outline>, fill: (Muscle?) -> Co
                 }
             }
         }
-        Text(label, style = T.caps)
+        if (label != null) Text(label, style = T.caps)
     }
 }
 

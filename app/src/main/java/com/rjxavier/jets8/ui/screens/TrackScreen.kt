@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.rjxavier.jets8.data.working
 import com.rjxavier.jets8.domain.dayLabel
 import com.rjxavier.jets8.ui.components.*
 import com.rjxavier.jets8.ui.state.TrackViewModel
@@ -54,7 +55,7 @@ fun TrackScreen(exerciseId: Long, day: Long, onBack: () -> Unit, onNext: (Long) 
                 tabStates.SaveableStateProvider(t) {
                     when (t) {
                         0 -> TrackTab(ex, day, allSets, vm, catName, onNext)
-                        else -> HistoryTab(ex, allSets)
+                        else -> HistoryTab(ex, remember(allSets) { allSets.working() })
                     }
                 }
             }

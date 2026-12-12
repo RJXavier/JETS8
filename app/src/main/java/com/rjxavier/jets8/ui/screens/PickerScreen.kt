@@ -33,12 +33,6 @@ import com.rjxavier.jets8.ui.theme.Punk
 import com.rjxavier.jets8.ui.theme.T
 import com.rjxavier.jets8.ui.theme.catColor
 
-/** Kanji for the default categories; a category you named yourself shows none. */
-private val CatJp = mapOf(
-    "legs" to "脚", "back" to "背中", "shoulders" to "肩", "chest" to "胸", "biceps" to "二頭",
-    "triceps" to "三頭", "arms" to "腕", "cardio" to "有酸素", "abs" to "腹筋", "core" to "体幹",
-)
-
 /**
  * Adding an exercise: opens on the muscle groups as tiles, with your recent exercises under them.
  * Picking a muscle folds the tiles into a chip row and lists its exercises, most recently done
@@ -119,7 +113,7 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
                 if (listed.isNotEmpty()) item(key = "list") {
                     Column(Modifier.animateItem()) {
                         val where = cat?.name?.uppercase() ?: "ALL"
-                        SectionLabel(if (q.isNotEmpty()) "“$q” in $where" else where + (CatJp[cat?.name?.lowercase()]?.let { " · $it" } ?: ""), trailing = "${listed.size} · last done")
+                        SectionLabel(if (q.isNotEmpty()) "“$q” in $where" else where, trailing = "${listed.size} · last done")
                         PunkCard {
                             listed.forEachIndexed { i, ex ->
                                 if (i > 0) Hairline()
@@ -198,7 +192,7 @@ fun PickerScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     }
 }
 
-/** A muscle group: colour spine, name and kanji, how many exercises, and this week's sessions as up to five squares. */
+/** A muscle group: colour spine, name, how many exercises, and how often it was trained this week. */
 @Composable
 private fun MuscleTile(c: Category, exercises: Int, sessions: Int, modifier: Modifier, onClick: () -> Unit) {
     val color = catColor(c.id)
@@ -212,15 +206,10 @@ private fun MuscleTile(c: Category, exercises: Int, sessions: Int, modifier: Mod
         Box(Modifier.width(8.dp).fillMaxHeight().background(color))
         Box(Modifier.width(1.5.dp).fillMaxHeight().background(Punk.Ink))
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(c.name.uppercase(), style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                CatJp[c.name.lowercase()]?.let { Text(it, style = T.jp.copy(color = Punk.Muted), modifier = Modifier.padding(start = 6.dp)) }
-            }
+            Text(c.name.uppercase(), style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics { }) {
                 Text("$exercises ex", style = T.tiny, modifier = Modifier.weight(1f))
-                repeat(5) { i ->
-                    Box(Modifier.padding(start = 2.dp).size(7.dp).background(if (i < sessions) color else Color.Transparent).border(1.dp, Punk.Ink))
-                }
+                if (sessions > 0) Text("${sessions}× this week", style = T.tiny.copy(color = Punk.Ink, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
             }
         }
     }
@@ -248,7 +237,7 @@ private fun ExerciseRow(ex: Exercise, last: Long?, sets: Int, today: Long, onPic
                 1L -> "yesterday"
                 else -> "${d}d ago"
             }
-            Text(if (sets > 0) "$ago · $sets set" + (if (sets == 1) "" else "s") else ago, style = T.tiny, maxLines = 1)
+            Text(if (sets > 0) "$ago · $sets set" + (if (sets == 1) "" else "s") + " total" else ago, style = T.tiny, maxLines = 1)
         }
         Text(typeTag(ex.type), style = T.tiny.copy(color = Punk.Muted))
     }

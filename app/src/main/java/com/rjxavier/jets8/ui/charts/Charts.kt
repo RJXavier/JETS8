@@ -36,6 +36,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rjxavier.jets8.ui.components.Hints
 import com.rjxavier.jets8.ui.components.Sticker
 import com.rjxavier.jets8.ui.components.ledBoard
 import com.rjxavier.jets8.ui.components.ticker
@@ -110,12 +111,16 @@ fun LineChart(
     val measurer = rememberTextMeasurer()
     val tagStyle = T.chip.copy(color = Punk.Black)
 
+    val hintsDone by Hints.done.collectAsState()
     Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(sel?.first?.color ?: Punk.Quiet).border(1.dp, Punk.Ink))
+        // The readout line: the picked point, or how to pick one until you've done it once. It
+        // keeps its height either way so the chart doesn't jump when a point is picked.
+        val hint = Hints.CHART !in hintsDone
+        Row(Modifier.heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (sel != null || hint) Box(Modifier.size(8.dp).background(sel?.first?.color ?: Punk.Quiet).border(1.dp, Punk.Ink))
             Spacer(Modifier.width(6.dp))
             Text(
-                sel?.let { readout(it.first, it.second) } ?: "tap the chart to inspect a point",
+                sel?.let { readout(it.first, it.second) } ?: if (hint) "tap the chart to inspect a point" else "",
                 style = T.label.copy(color = if (sel != null) Punk.Ink else Punk.Muted),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -149,6 +154,7 @@ fun LineChart(
                                 }
                             }
                             selected = if (bestD < 64.dp.toPx()) best else null
+                            if (selected != null) Hints.used(Hints.CHART)
                         }
                     },
             ) {
@@ -331,7 +337,7 @@ fun BarChart(
                     LaunchedEffect(Unit) { pop.animateTo(1f, Motion.pop()) }
                     val center = slotW * (selected + 0.5f)
                     Sticker(
-                        valueLabel(v), Punk.Yellow, fg = Punk.Black, tilt = -3f,
+                        valueLabel(v), Punk.Yellow, fg = Punk.Black,
                         modifier = Modifier
                             .layout { m, c ->
                                 val p = m.measure(c.copy(minWidth = 0))
@@ -348,7 +354,8 @@ fun BarChart(
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Text(
-                "${labels.getOrElse(selected) { "" }} · ${valueLabel(values.getOrElse(selected) { 0.0 })}",
+                // The value is on the sticker above the bar; the readout names the week.
+                labels.getOrElse(selected) { "" },
                 style = T.cell, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 8.dp).ticker(),
             )
             Text("${labels.firstOrNull().orEmpty()} – ${labels.lastOrNull().orEmpty()}", style = T.tiny.copy(color = Punk.Muted), maxLines = 1)

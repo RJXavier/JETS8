@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -36,14 +35,11 @@ fun BackdropScreen(onBack: () -> Unit) {
     val families = Backdrop.Family.entries
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("BACKGROUND", "背景 · ${Backdrop.entries.size} textures", onBack)
+        ScreenHeader("BACKGROUND", "${Backdrop.entries.size} textures", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(Page.Margin)) {
                 MiniLog(current)
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(current.label, style = T.navTitle)
-                    Text("  ${current.jp}", style = T.jp.copy(color = Punk.Muted))
-                }
+                Text(current.label, style = T.navTitle, modifier = Modifier.padding(top = 12.dp))
                 Text(current.blurb, style = T.tiny.copy(color = Punk.Muted))
             }
             UnderlineTabs(families.map { it.name }, families.indexOf(family)) { family = families[it] }
@@ -65,9 +61,9 @@ fun BackdropScreen(onBack: () -> Unit) {
 private fun MiniLog(b: Backdrop) {
     Column(Modifier.fillMaxWidth().inked(fill = Punk.Screen, offset = 4.dp).height(232.dp)) {
         Column(Modifier.fillMaxWidth().height(76.dp).headerTexture(b).padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Box(Modifier.background(Punk.Ink).padding(horizontal = 4.dp)) { Text("JETS8", style = T.chip.copy(color = Punk.Screen)) }
+            Logo(9.dp)
             Text(dayLabel(today()).substringBeforeLast(' ').uppercase(), style = T.head.copy(fontSize = 20.sp), modifier = Modifier.align(Alignment.CenterHorizontally))
-            Text("TODAY · " + jpWeekday(today()).take(1), style = T.micro.copy(color = Punk.RedText), modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("TODAY", style = T.micro.copy(color = Punk.RedText), modifier = Modifier.align(Alignment.CenterHorizontally))
         }
         Box(Modifier.fillMaxWidth().height(3.dp).background(Punk.Red))
         Box(Modifier.weight(1f).fillMaxWidth().background(Punk.Screen).then(if (b == Backdrop.STREET) Modifier.halftone(Punk.Screen) else Modifier.pageTexture(b))) {
@@ -101,7 +97,7 @@ private fun MiniCard(spine: Color, name: String, line: String) {
     }
 }
 
-/** A large swatch (header band, rule, page) with the name, kanji and one line about it. */
+/** A large swatch (header band, rule, page) with the name and one line about it. */
 @Composable
 private fun BackdropTile(b: Backdrop, on: Boolean, modifier: Modifier, onPick: () -> Unit) {
     Box(modifier) {
@@ -125,12 +121,11 @@ private fun BackdropTile(b: Backdrop, on: Boolean, modifier: Modifier, onPick: (
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(b.label, style = T.title.copy(color = if (on) Punk.OnSel else Punk.Ink), maxLines = 1, modifier = Modifier.weight(1f))
-                Text(b.jp, style = T.jp.copy(fontSize = 12.sp, color = if (on) Punk.OnSel else Punk.Muted), maxLines = 1)
             }
             Text(b.blurb, style = T.tiny.copy(color = Punk.Muted), minLines = 2, maxLines = 2, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp))
         }
         if (on) Box(
-            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-8).dp).rotate(4f)
+            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-8).dp)
                 .background(Punk.Yellow).border(1.5.dp, Punk.Ink).padding(horizontal = 5.dp),
         ) { Text("IN USE", style = T.chip.copy(color = Punk.Black)) }
     }

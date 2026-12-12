@@ -32,18 +32,18 @@ import java.util.concurrent.Executors
  * The background texture behind every screen and in the header bands. WASHI is the default;
  * the rest are picked in SYS. STREET keeps the old street-art halftone.
  */
-enum class Backdrop(val label: String, val jp: String, val family: Family, val blurb: String) {
-    WASHI("WASHI", "和紙", Family.PAPER, "Long faint fibres, no motif. The default."),
-    SEIGAIHA("SEIGAIHA", "青海波", Family.PATTERN, "Sea waves: calm, lasting luck."),
-    RISO("RISO", "リソ", Family.PRINT, "Red and indigo, off register."),
-    ASANOHA("ASANOHA", "麻の葉", Family.PATTERN, "Hemp leaf: grows fast and straight."),
-    KIKKO("KIKKŌ", "亀甲", Family.PATTERN, "Tortoise shell: long life."),
-    SHIPPO("SHIPPŌ", "七宝", Family.PATTERN, "Linked circles, an endless chain."),
-    YAGASURI("YAGASURI", "矢絣", Family.PATTERN, "Arrow feathers, in the header only."),
-    TONER("TONER", "コピー", Family.PAPER, "Crisp photocopier specks."),
-    SUMI("SUMI", "墨", Family.PAPER, "Soft ink clouds. Best at night."),
-    HALFTONE("HALFTONE", "網点", Family.PRINT, "Dots fading toward the red rule."),
-    STREET("STREET", "街", Family.PRINT, "Street-art print behind every screen.");
+enum class Backdrop(val label: String, val family: Family, val blurb: String) {
+    WASHI("WASHI", Family.PAPER, "Long faint fibres, no motif. The default."),
+    SEIGAIHA("SEIGAIHA", Family.PATTERN, "Sea waves: calm, lasting luck."),
+    RISO("RISO", Family.PRINT, "Red and indigo, off register."),
+    ASANOHA("ASANOHA", Family.PATTERN, "Hemp leaf: grows fast and straight."),
+    KIKKO("KIKKŌ", Family.PATTERN, "Tortoise shell: long life."),
+    SHIPPO("SHIPPŌ", Family.PATTERN, "Linked circles, an endless chain."),
+    YAGASURI("YAGASURI", Family.PATTERN, "Arrow feathers, in the header only."),
+    TONER("TONER", Family.PAPER, "Crisp photocopier specks."),
+    SUMI("SUMI", Family.PAPER, "Soft ink clouds. Best at night."),
+    HALFTONE("HALFTONE", Family.PRINT, "Dots fading toward the red rule."),
+    STREET("STREET", Family.PRINT, "Street-art print behind every screen.");
 
     enum class Family { PAPER, PATTERN, PRINT }
 
@@ -73,16 +73,16 @@ fun Modifier.headerTexture(backdrop: Backdrop = Backdrop.current, preview: Boole
             else Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.95f to paper),
         )
     }
-}
+}.wall(backdrop, header = true)
 
 /**
- * Page texture, drawn over the screen colour. Draws nothing for STREET (the street print is a
- * separate layer) so callers can stack both.
+ * Page texture, drawn over the screen colour, with a faint wash of the graffiti wall. For STREET
+ * only the wall is drawn (the street print is a separate layer) so callers can stack both.
  */
 fun Modifier.pageTexture(backdrop: Backdrop = Backdrop.current, preview: Boolean = false): Modifier = drawWithCache {
     val layers = Textures.layers(backdrop, header = false, preview = preview, density = density)
     onDrawBehind { layers?.forEach { drawRect(it) } }
-}
+}.wall(backdrop, header = false)
 
 /**
  * Builds each texture as a few small tiles and repeats them, so a full screen costs one shader

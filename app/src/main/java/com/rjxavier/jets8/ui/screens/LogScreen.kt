@@ -18,6 +18,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import com.rjxavier.jets8.data.WorkoutSet
+import com.rjxavier.jets8.data.working
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -137,9 +138,9 @@ fun LogScreen(
     val expanded = { 1f - (scrolled / collapseRange).coerceIn(0f, 1f) }
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(section = "LOG", jp = "筋トレ") {
+        AppHeader(section = "LOG") {
             HeaderNav(
-                kicker = "${relativeDay(day)} · ${jpWeekday(day)}",
+                kicker = relativeDay(day),
                 title = headerDay(day),
                 onPrev = { onDayChange(day - 1) },
                 onNext = { if (day < t) onDayChange(day + 1) },
@@ -342,13 +343,16 @@ private fun DayPage(
             }
             // The day's totals as one slim LED strip under the name, split into sections.
             if (data != null && data.sets.isNotEmpty()) {
-                val volume = data.sets.sumOf { it.weightKg * it.reps }
+                // Warm-ups are logged but don't count towards sets or volume.
+                val work = data.sets.working()
+                val volume = work.sumOf { it.weightKg * it.reps }
                 val cardioMin = data.sets.filter { s -> exMap[s.exerciseId]?.let { isCardio(it.type, catMap[it.categoryId]?.name) } == true }.sumOf { it.durationSec }.let { (it / 60.0).roundToInt() }
                 LedStrip(
                     listOfNotNull(
                         "${data.grouped.size} EX",
-                        "${data.sets.size} SETS",
+                        "${work.size} SETS",
                         if (volume > 0) "${compact(u.w(volume))} ${u.wUnit}" else null,
+                        data.minutes?.let { "$it MIN" },
                         if (cardioMin > 0) "$cardioMin MIN CARDIO" else null,
                     ),
                     Modifier.padding(top = 8.dp),
@@ -397,6 +401,12 @@ private fun DayPage(
                 val type = ex?.type ?: ExerciseType.WEIGHT_REPS
                 val cardio = cardioOf(exId)
                 Column(Modifier.animateItem()) {
+                // Joined to the card above: a yellow tab bridges the gap between the two.
+                if (exId in data.linked && !cardio) Row(Modifier.padding(start = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(4.dp).height(14.dp).background(Punk.Yellow).border(1.dp, Punk.Ink))
+                    Spacer(Modifier.width(6.dp))
+                    Text("SUPERSET", style = T.chip.copy(color = Punk.Ink).onPage())
+                }
                 if (exId == firstCardio) {
                     val mins = ordered.filter { cardioOf(it.first) }.sumOf { g -> g.second.sumOf { it.durationSec } }.let { (it / 60.0).roundToInt() }
                     SectionLabel("CARDIO", trailing = if (mins > 0) "$mins min" else null)
@@ -406,7 +416,7 @@ private fun DayPage(
                 Box(
                     Modifier
                         .sharedContainer(exerciseCardKey(exId))
-                        .combinedClickable(onClick = { onOpenExercise(exId) }, onLongClick = { ex?.let(onClear) })
+                        .combinedClickable(onClick = { Hints.used(Hints.LOG_CARD); onOpenExercise(exId) }, onLongClick = { Hints.used(Hints.LOG_CARD); ex?.let(onClear) })
                         .semantics { if (ex != null) onLongClick(label = "Remove from this day") { onClear(ex); true } },
                 ) {
                     PunkCard(
@@ -415,7 +425,7 @@ private fun DayPage(
                         subtitle = cat?.name?.lowercase(),
                         trailing = {
                             Text(
-                                plan?.let { "${sets.size}/${it.sets} sets" } ?: "${sets.size} sets",
+                                sets.count { !it.warmup }.let { n -> plan?.let { "$n/${it.sets} sets" } ?: "$n ${if (n == 1) "set" else "sets"}" },
                                 style = T.tiny.copy(color = Punk.Muted), maxLines = 1,
                             )
                             FoldKey(!isCollapsed, { collapsed = if (isCollapsed) collapsed - exId else collapsed + exId }, ex?.name.orEmpty())
@@ -429,11 +439,13 @@ private fun DayPage(
                                 sets.forEach { s -> SetChip(formatSet(s, type, u), best = s.id in data.bestIds) }
                             }
                         } else {
+                            val labels = setLabels(sets)
                             sets.forEachIndexed { i, s ->
-                                key(s.id) { SetRow(s, type, u, isBest = s.id in data.bestIds, first = i == 0, fresh = s.id in arrivals) }
+                                key(s.id) { SetRow(s, type, u, isBest = s.id in data.bestIds, first = i == 0, fresh = s.id in arrivals, label = labels[i]) }
                             }
                         }
-                        SetsFooter(sets, type, u)
+                        // With one card the strip above already says the same total.
+                        if (ordered.size > 1) SetsFooter(sets, type, u)
                     }
                 }
                 }
@@ -446,11 +458,16 @@ private fun DayPage(
                         spine = ex?.let { catColor(it.categoryId) },
                         dashed = true,
                         trailing = { Text("TO DO · ${targetText(p, ex?.type)}", style = T.tiny.copy(color = Punk.Muted), maxLines = 1) },
-                    ) {}
+                    ) {
+                        // What to beat: the last session of this exercise, before the first set.
+                        data.lastTime[p.exerciseId]?.takeIf { it.isNotEmpty() && ex != null }?.let { last ->
+                            Text("last ${shortDay(last.first().epochDay).lowercase()} · ${sessionLine(ex!!.type, last, u)}", style = T.tiny.copy(color = Punk.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 6.dp))
+                        }
+                    }
                 }
             }
             if (data.sets.isNotEmpty()) {
-                item(key = "hint") { Hint("tap a card to edit · hold to remove · yellow key folds", Modifier.animateItem()) }
+                item(key = "hint") { OnceHint(Hints.LOG_CARD, "tap a card to edit · hold to remove · yellow key folds", Modifier.animateItem()) }
             }
         }
     }

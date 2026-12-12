@@ -71,7 +71,7 @@ interface GymDao {
     fun trainedDays(): Flow<List<Long>>
 
     /** One row per trained day: how many sets and how many different exercises. */
-    @Query("SELECT epochDay, COUNT(*) AS sets, COUNT(DISTINCT exerciseId) AS exercises FROM sets GROUP BY epochDay ORDER BY epochDay")
+    @Query("SELECT epochDay, COUNT(*) AS sets, COUNT(DISTINCT exerciseId) AS exercises, SUM(CASE WHEN warmup = 0 THEN weightKg * reps ELSE 0 END) AS volumeKg FROM sets GROUP BY epochDay ORDER BY epochDay")
     fun daySummaries(): Flow<List<DaySummary>>
 
     /** Each trained day's exercises in the order first logged, to label unnamed workouts. */
@@ -89,8 +89,15 @@ interface GymDao {
     @Query("SELECT * FROM sets WHERE epochDay >= :day ORDER BY epochDay, createdAt")
     fun setsSince(day: Long): Flow<List<WorkoutSet>>
 
-    /** Every set of every exercise trained on [day], so the day's cards can mark all-time bests. */
-    @Query("SELECT * FROM sets WHERE exerciseId IN (SELECT DISTINCT exerciseId FROM sets WHERE epochDay = :day) ORDER BY epochDay, createdAt")
+    /**
+     * Every set of every exercise trained or planned on [day]: the day's cards mark all-time bests
+     * from it, and planned ones show their last session.
+     */
+    @Query(
+        "SELECT * FROM sets WHERE exerciseId IN (SELECT DISTINCT exerciseId FROM sets WHERE epochDay = :day " +
+            "UNION SELECT ri.exerciseId FROM routine_items ri JOIN workout_days wd ON wd.routineId = ri.routineId WHERE wd.epochDay = :day) " +
+            "ORDER BY epochDay, createdAt",
+    )
     fun historyOfExercisesOn(day: Long): Flow<List<WorkoutSet>>
 
     @Query("SELECT COUNT(*) FROM sets")
@@ -133,6 +140,19 @@ interface GymDao {
 
     @Query("DELETE FROM body_weight")
     suspend fun deleteAllBody()
+
+    // ---- supersets
+    @Query("SELECT * FROM superset_links WHERE epochDay = :day")
+    fun supersetLinks(day: Long): Flow<List<SupersetLink>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSupersetLink(l: SupersetLink)
+
+    @Query("DELETE FROM superset_links WHERE epochDay = :day AND exerciseId = :exId")
+    suspend fun deleteSupersetLink(day: Long, exId: Long)
+
+    @Query("DELETE FROM superset_links")
+    suspend fun deleteAllSupersetLinks()
 
     // ---- workout names
     @Query("SELECT * FROM workout_days")

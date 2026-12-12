@@ -160,4 +160,101 @@ class MigrationTest {
             assertEquals(0.0, c.getDouble(2), 0.0)
         }
     }
+
+    @Test
+    fun v6ToV7AddsTapeAndKeepsBodyWeight() {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL("INSERT INTO body_weight (id, epochDay, weightKg) VALUES (1, 20000, 80.5)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 7, true, AppDatabase.MIGRATION_6_7)
+
+        db.query("SELECT weightKg FROM body_weight").use { c ->
+            c.moveToFirst()
+            assertEquals(80.5, c.getDouble(0), 0.0)
+        }
+        // One value per kind per day: saving again replaces it.
+        db.execSQL("INSERT INTO tape (epochDay, kind, value, source) VALUES (20000, 'WAIST', 84.0, '')")
+        db.execSQL("INSERT OR REPLACE INTO tape (epochDay, kind, value, source) VALUES (20000, 'WAIST', 83.5, '')")
+        db.query("SELECT COUNT(*), MAX(value) FROM tape").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+            assertEquals(83.5, c.getDouble(1), 0.0)
+        }
+    }
+
+    @Test
+    fun v7ToV8AddsWarmupsAndSupersetsAndKeepsSets() {
+        helper.createDatabase(dbName, 7).apply {
+            execSQL("INSERT INTO categories (id, name) VALUES (1, 'Back')")
+            execSQL("INSERT INTO exercises (id, name, categoryId, type) VALUES (1, 'Deadlift', 1, 'WEIGHT_REPS')")
+            execSQL(
+                "INSERT INTO sets (id, exerciseId, epochDay, weightKg, reps, distanceKm, durationSec, note, createdAt, calories, heartRate, speed, incline, damper) " +
+                    "VALUES (1, 1, 20000, 140.0, 5, 0.0, 0, '', 1, 0, 0, 0.0, 0.0, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 8, true, AppDatabase.MIGRATION_7_8)
+
+        db.query("SELECT weightKg, warmup FROM sets WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(140.0, c.getDouble(0), 0.0)
+            assertEquals(0, c.getInt(1)) // old sets are working sets
+        }
+        db.execSQL("INSERT INTO superset_links (epochDay, exerciseId) VALUES (20000, 1)")
+        db.execSQL("INSERT OR REPLACE INTO superset_links (epochDay, exerciseId) VALUES (20000, 1)")
+        db.query("SELECT COUNT(*) FROM superset_links").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
+    }
+
+    @Test
+    fun v8ToV9DropsTapeAndKeepsBodyWeight() {
+        helper.createDatabase(dbName, 8).apply {
+            execSQL("INSERT INTO body_weight (id, epochDay, weightKg) VALUES (1, 20000, 80.5)")
+            execSQL("INSERT INTO tape (epochDay, kind, value, source) VALUES (20000, 'WAIST', 84.0, '')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 9, true, AppDatabase.MIGRATION_8_9)
+
+        db.query("SELECT weightKg FROM body_weight").use { c ->
+            c.moveToFirst()
+            assertEquals(80.5, c.getDouble(0), 0.0)
+        }
+        db.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'tape'").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+    }
+
+    @Test
+    fun v9ToV10AddsExercisesWithoutDuplicates() {
+        helper.createDatabase(dbName, 9).apply {
+            execSQL("INSERT INTO categories (id, name) VALUES (1, 'chest')")
+            // The user already made one of the new names, under their own category.
+            execSQL("INSERT INTO categories (id, name) VALUES (2, 'Mine')")
+            execSQL("INSERT INTO exercises (id, name, categoryId, type) VALUES (1, 'pec deck', 2, 'WEIGHT_REPS')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 10, true, AppDatabase.MIGRATION_9_10)
+
+        db.query("SELECT categoryId FROM exercises WHERE name = 'pec deck' COLLATE NOCASE").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals(2, c.getInt(0))
+        }
+        db.query("SELECT c.name FROM exercises e JOIN categories c ON c.id = e.categoryId WHERE e.name = 'Pendlay Row'").use { c ->
+            c.moveToFirst()
+            assertEquals("Back", c.getString(0))
+        }
+        db.query("SELECT COUNT(*) FROM categories WHERE name = 'chest' COLLATE NOCASE").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
+    }
 }
